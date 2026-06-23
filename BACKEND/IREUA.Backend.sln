@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IREUA.Domain", "IREUA.Domain\IREUA.Domain.csproj", "{3348857B-0DBC-4767-A25B-5721F0A834B8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IREUA.Application", "IREUA.Application\IREUA.Application.csproj", "{B4735E26-88B8-4A13-8EF0-8A8E0A05286D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IREUA.Infrastructure", "IREUA.Infrastructure\IREUA.Infrastructure.csproj", "{228F1410-F4E5-438F-BB79-2B7E0887F458}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IREUA.WebAPI", "IREUA.WebAPI\IREUA.WebAPI.csproj", "{4E68B954-00E6-4340-B200-D935EA5ABD2E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3348857B-0DBC-4767-A25B-5721F0A834B8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3348857B-0DBC-4767-A25B-5721F0A834B8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3348857B-0DBC-4767-A25B-5721F0A834B8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3348857B-0DBC-4767-A25B-5721F0A834B8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4735E26-88B8-4A13-8EF0-8A8E0A05286D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4735E26-88B8-4A13-8EF0-8A8E0A05286D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4735E26-88B8-4A13-8EF0-8A8E0A05286D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4735E26-88B8-4A13-8EF0-8A8E0A05286D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{228F1410-F4E5-438F-BB79-2B7E0887F458}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{228F1410-F4E5-438F-BB79-2B7E0887F458}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{228F1410-F4E5-438F-BB79-2B7E0887F458}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{228F1410-F4E5-438F-BB79-2B7E0887F458}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4E68B954-00E6-4340-B200-D935EA5ABD2E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4E68B954-00E6-4340-B200-D935EA5ABD2E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4E68B954-00E6-4340-B200-D935EA5ABD2E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4E68B954-00E6-4340-B200-D935EA5ABD2E}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,30 @@
+.DS_Store
+.vscode/
+tmp/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment / local settings
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+
+# Uploads and generated files
+BACKEND/IREUA.WebAPI/wwwroot/uploads/

@@ -1,0 +1,32 @@
+/* Keep Swagger operation rows readable instead of wrapping one character per line. */
+.swagger-ui .opblock .opblock-summary {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+}
+
+.swagger-ui .opblock .opblock-summary-control {
+    min-width: 0;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.swagger-ui .opblock .opblock-summary-path,
+.swagger-ui .opblock .opblock-summary-path__default,
+.swagger-ui .opblock .opblock-summary-path__deprecated,
+.swagger-ui .opblock .opblock-summary-description {
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+}
+
+.swagger-ui .opblock .opblock-summary-path {
+    flex-shrink: 0 !important;
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+.swagger-ui .opblock .opblock-summary-description {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

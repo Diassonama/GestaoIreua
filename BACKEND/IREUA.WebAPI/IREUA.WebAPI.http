@@ -1,0 +1,6 @@
+@IREUA.WebAPI_HostAddress = http://localhost:5212
+
+GET {{IREUA.WebAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

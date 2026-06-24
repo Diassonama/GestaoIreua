@@ -3,7 +3,7 @@ export type ResourceRecord = Record<string, unknown> & { id?: number | string };
 export interface ResourceField {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "email" | "file" | "boolean";
+  type?: "text" | "number" | "date" | "email" | "password" | "file" | "boolean";
   required?: boolean;
   list?: boolean;
   detail?: boolean;

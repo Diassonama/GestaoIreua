@@ -7,21 +7,24 @@ export interface RelationOption {
 }
 
 export const relationSources: Record<string, string> = {
-  municipioId: "/Municipio",
-  comunidadeId: "/Comunidade",
-  estruturaIgrejaId: "/EstruturasIgreja",
+  municipioId: "/Municipio/selecionar",
+  comunidadeId: "/Comunidade/selecionar",
+  estruturaIgrejaId: "/EstruturasIgreja/selecionar",
   tipoEstruturaId: "/TiposEstrutura",
   tipoPessoaId: "/TipoPessoa",
   funcaoId: "/Funco",
   generoId: "/Genero",
   estadoCivilId: "/EstadosCivi",
+  formacaoAcademicaId: "/FormacaoAcademica",
+  formacaoReligiosaId: "/FormacaoReligiosa",
   tipoContactoId: "/TiposContacto",
   templateId: "/TemplatesDocumento",
   tipoDocumentoId: "/TiposDocumentosAnexo",
-  pessoaId: "/Pessoa",
+  pessoaId: "/Pessoa/selecionar",
   assinantePrincipalId: "/AssinantesDocumento",
   assinanteAuxiliarId: "/AssinantesDocumento",
-  utilizadorId: "/User",
+  utilizadorId: "/User/selecionar",
+  profileId: "/Profile",
   parentId: "/Menu",
 };
 
@@ -31,11 +34,13 @@ const asRelationOption = (fieldName: string, item: Record<string, unknown>): Rel
     ? item.municipio1 ?? item.nome ?? `Município ${item.id}`
     : fieldName === "assinantePrincipalId" || fieldName === "assinanteAuxiliarId"
       ? `${item.tituloEclesiastico ? `${item.tituloEclesiastico} ` : ""}${item.nome}${item.cargo ? ` - ${item.cargo}` : ""}`
-      : fieldName === "utilizadorId"
-        ? String(item.name ?? item.nome ?? item.email ?? `Utilizador ${item.id}`)
-      : item.title ?? item.nome ?? item.name ?? item.descricao ?? `Registo ${item.id}`),
+    : fieldName === "utilizadorId"
+      ? String(item.name ?? item.nome ?? item.email ?? `Utilizador ${item.id}`)
+      : fieldName === "profileId"
+      ? String(item.name ?? item.nome ?? `Perfil ${item.id}`)
+      : item.label ?? item.title ?? item.nome ?? item.name ?? item.descricao ?? `Registo ${item.id}`),
   parentId: fieldName === "estruturaIgrejaId" || fieldName === "pessoaId"
-    ? Number(item.comunidadeId)
+    ? Number(item.parentId ?? item.comunidadeId)
     : undefined,
 });
 

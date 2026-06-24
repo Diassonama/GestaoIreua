@@ -6,7 +6,7 @@ import { api, getApiError } from "../../api/axiosConfig";
 import { PageHeader } from "../../components/PageHeader/PageHeader";
 import { loadRelationOptions, type RelationOption } from "../../config/relations";
 import type { CotaFinanceira } from "../../types/financeiro";
-import { moeda } from "../../types/financeiro";
+import { moeda, nomeMes } from "../../types/financeiro";
 
 export function DividasCotas() {
   const navigate = useNavigate();
@@ -55,7 +55,7 @@ export function DividasCotas() {
       <TableContainer><Table size="small">
         <TableHead><TableRow><TableCell>Comunidade</TableCell><TableCell>Período</TableCell><TableCell>Vencimento</TableCell><TableCell align="right">Obrigatório</TableCell><TableCell align="right">Pago</TableCell><TableCell align="right">Em dívida</TableCell><TableCell>Estado</TableCell><TableCell align="right">Ação</TableCell></TableRow></TableHead>
         <TableBody>
-          {cotas.map((cota) => <TableRow key={cota.id} hover><TableCell>{cota.comunidadeNome}</TableCell><TableCell>{String(cota.mes).padStart(2, "0")}/{cota.ano}</TableCell><TableCell>{new Date(`${cota.dataVencimento}T00:00:00`).toLocaleDateString("pt-AO")}</TableCell><TableCell align="right">{moeda(cota.valorObrigatorio)}</TableCell><TableCell align="right">{moeda(cota.valorPago)}</TableCell><TableCell align="right" sx={{ color: "error.main", fontWeight: 750 }}>{moeda(cota.saldoEmDivida)}</TableCell><TableCell><Chip size="small" label={cota.statusPagamento} color={cota.statusPagamento === "PARCIAL" ? "warning" : "error"} variant="outlined" /></TableCell><TableCell align="right"><Button size="small" startIcon={<PaymentOutlined />} onClick={() => navigate(`/financeiro/cotas/pagar?cotaId=${cota.id}`)}>Pagar</Button></TableCell></TableRow>)}
+          {cotas.map((cota) => <TableRow key={cota.id} hover><TableCell>{cota.comunidadeNome}</TableCell><TableCell>{nomeMes(cota.mes)} de {cota.ano}</TableCell><TableCell>{new Date(`${cota.dataVencimento}T00:00:00`).toLocaleDateString("pt-AO")}</TableCell><TableCell align="right">{moeda(cota.valorObrigatorio)}</TableCell><TableCell align="right">{moeda(cota.valorPago)}</TableCell><TableCell align="right" sx={{ color: "error.main", fontWeight: 750 }}>{moeda(cota.saldoEmDivida)}</TableCell><TableCell><Chip size="small" label={cota.statusPagamento} color={cota.statusPagamento === "PARCIAL" ? "warning" : "error"} variant="outlined" /></TableCell><TableCell align="right"><Button size="small" startIcon={<PaymentOutlined />} onClick={() => navigate(`/financeiro/cotas/pagar?cotaId=${cota.id}`)}>Pagar</Button></TableCell></TableRow>)}
           {!cotas.length && <TableRow><TableCell colSpan={8} align="center" sx={{ py: 5 }}><Typography color="text.secondary">Não existem dívidas vencidas para o filtro selecionado.</Typography></TableCell></TableRow>}
         </TableBody>
       </Table></TableContainer>

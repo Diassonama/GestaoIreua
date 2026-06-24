@@ -19,19 +19,36 @@ import {
 import { LogoutOutlined, MenuOutlined } from "@mui/icons-material";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/ireua_logo.png";
-import { menuConfig } from "../config/menuConfig";
+import { fallbackMenuIcon, iconRegistry } from "../config/iconRegistry";
+import { MenuPermissionsProvider } from "../contexts/MenuPermissionsContext";
 import { useAuth } from "../hooks/useAuth";
+import { useMenuPermissions } from "../hooks/useMenuPermissions";
 
 const drawerWidth = 252;
 
 export function MainLayout() {
+  return (
+    <MenuPermissionsProvider>
+      <MainLayoutContent />
+    </MenuPermissionsProvider>
+  );
+}
+
+function MainLayoutContent() {
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up("lg"));
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { menus, loading: loadingMenus, error: menuError } = useMenuPermissions();
   const navigate = useNavigate();
   const location = useLocation();
-  const menuItems = useMemo(() => menuConfig.filter((item) => user && item.roles.includes(user.role)), [user]);
+  const menuItems = useMemo(
+    () =>
+      menus
+        .filter((item) => Boolean(item.route))
+        .sort((left, right) => left.order - right.order || left.title.localeCompare(right.title)),
+    [menus],
+  );
 
   const handleLogout = () => {
     logout();
@@ -49,14 +66,25 @@ export function MainLayout() {
       </Box>
       <Divider sx={{ borderColor: "rgba(255,255,255,.1)" }} />
       <List sx={{ px: 1.25, py: 1.5, overflowY: "auto" }}>
+        {loadingMenus && (
+          <Typography sx={{ px: 1.5, py: 1, color: "#9fb7ae" }} fontSize={13}>
+            A carregar menus...
+          </Typography>
+        )}
+        {menuError && (
+          <Typography sx={{ px: 1.5, py: 1, color: "#f4b8b8" }} fontSize={13}>
+            {menuError}
+          </Typography>
+        )}
         {menuItems.map((item) => {
-          const selected = location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
-          const Icon = item.icon;
+          const path = item.route ?? "/";
+          const selected = location.pathname === path || location.pathname.startsWith(`${path}/`);
+          const Icon = item.icon ? iconRegistry[item.icon] ?? fallbackMenuIcon : fallbackMenuIcon;
           return (
             <ListItemButton
-              key={item.path}
+              key={item.id}
               selected={selected}
-              onClick={() => { navigate(item.path); setMobileOpen(false); }}
+              onClick={() => { navigate(path); setMobileOpen(false); }}
               sx={{
                 minHeight: 44,
                 mb: 0.35,

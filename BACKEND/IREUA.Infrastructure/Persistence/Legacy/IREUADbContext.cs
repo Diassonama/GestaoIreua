@@ -40,6 +40,10 @@ public partial class IREUADbContext : DbContext
 
     public virtual DbSet<FormasPagamento> FormasPagamentos { get; set; }
 
+    public virtual DbSet<FormacaoAcademica> FormacoesAcademicas { get; set; }
+
+    public virtual DbSet<FormacaoReligiosa> FormacoesReligiosas { get; set; }
+
     public virtual DbSet<Funco> Funcoes { get; set; }
 
     public virtual DbSet<Genero> Generos { get; set; }
@@ -205,6 +209,15 @@ public partial class IREUADbContext : DbContext
                 .HasColumnType("datetime");
             entity.Property(e => e.IsActivo).HasDefaultValue(true);
             entity.Property(e => e.NomeLider)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.ResponsavelLocal)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.ResponsavelMunicipal)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.ResponsavelProvincial)
                 .HasMaxLength(150)
                 .IsUnicode(false);
             entity.Property(e => e.Nome)
@@ -411,6 +424,15 @@ public partial class IREUADbContext : DbContext
                 .HasMaxLength(150)
                 .IsUnicode(false);
             entity.Property(e => e.NomeLider)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.ResponsavelLocal)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.ResponsavelMunicipal)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.ResponsavelProvincial)
                 .HasMaxLength(150)
                 .IsUnicode(false);
             entity.Property(e => e.Rua)
@@ -698,6 +720,12 @@ public partial class IREUADbContext : DbContext
             entity.Property(e => e.FotoUrl)
                 .HasMaxLength(255)
                 .IsUnicode(false);
+            entity.Property(e => e.FormacaoAcademica)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.FormacaoReligiosa)
+                .HasMaxLength(150)
+                .IsUnicode(false);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.Nome)
                 .HasMaxLength(150)
@@ -709,6 +737,14 @@ public partial class IREUADbContext : DbContext
                 .IsRequired();
             entity.Property(e => e.GeneroId)
                 .IsRequired();
+
+            entity.HasOne(d => d.FormacaoAcademicaCadastro).WithMany(p => p.Pessoas)
+                .HasForeignKey(d => d.FormacaoAcademicaId)
+                .HasConstraintName("FK_Pessoas_FormacaoAcademica");
+
+            entity.HasOne(d => d.FormacaoReligiosaCadastro).WithMany(p => p.Pessoas)
+                .HasForeignKey(d => d.FormacaoReligiosaId)
+                .HasConstraintName("FK_Pessoas_FormacaoReligiosa");
 
             entity.HasOne(d => d.Comunidade).WithMany(p => p.Pessoas)
                 .HasForeignKey(d => d.ComunidadeId)
@@ -879,6 +915,46 @@ public partial class IREUADbContext : DbContext
             entity.HasKey(e => e.Id).HasName("PK__TipoPess__3214EC07AED0FE1C");
 
             entity.ToTable("TipoPessoa");
+
+            entity.Property(e => e.DataCriacao)
+                .HasDefaultValueSql("(getdate())")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Descricao)
+                .HasMaxLength(255)
+                .IsUnicode(false);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.Nome)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<FormacaoAcademica>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_FormacaoAcademica");
+
+            entity.ToTable("FormacaoAcademica");
+
+            entity.HasIndex(e => e.Nome, "UQ_FormacaoAcademica_Nome").IsUnique();
+
+            entity.Property(e => e.DataCriacao)
+                .HasDefaultValueSql("(getdate())")
+                .HasColumnType("datetime");
+            entity.Property(e => e.Descricao)
+                .HasMaxLength(255)
+                .IsUnicode(false);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.Nome)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<FormacaoReligiosa>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_FormacaoReligiosa");
+
+            entity.ToTable("FormacaoReligiosa");
+
+            entity.HasIndex(e => e.Nome, "UQ_FormacaoReligiosa_Nome").IsUnique();
 
             entity.Property(e => e.DataCriacao)
                 .HasDefaultValueSql("(getdate())")

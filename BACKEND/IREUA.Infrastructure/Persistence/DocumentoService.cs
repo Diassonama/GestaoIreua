@@ -198,10 +198,8 @@ public sealed class DocumentoService : IDocumentoService
         var credencial = EhTemplateCredencial(doc) ? MontarCredencial(doc, anoExercicio) : null;
         var urlValidacao = credencial?.UrlValidacao ?? MontarUrlValidacao(doc.CodigoValidacao);
         var qrCodeBytes = GerarQrCodeBytes(urlValidacao);
-        var pdfBytes = credencial is null
-            ? GerarPdf(doc, urlValidacao, qrCodeBytes)
-            : GerarPdfCredencial(credencial, doc.AssinantePrincipal.Nome, doc.AssinantePrincipal.Cargo, qrCodeBytes);
-        var prefixo = credencial is null ? "documento" : "credencial";
+        var pdfBytes = GerarPdfPorTemplate(doc, credencial, urlValidacao, qrCodeBytes);
+        var prefixo = ObterPrefixoArquivo(doc, credencial);
         var fileName = $"{prefixo}-{doc.NumeroDocumento.Replace("/", "-").Replace(" ", "-").ToLowerInvariant()}.pdf";
 
         return new DocumentoPdfResultadoDto(fileName, pdfBytes);
@@ -221,10 +219,8 @@ public sealed class DocumentoService : IDocumentoService
         var credencial = EhTemplateCredencial(doc) ? MontarCredencial(doc, anoExercicio) : null;
         var urlValidacao = credencial?.UrlValidacao ?? MontarUrlValidacao(doc.CodigoValidacao);
         var qrCodeBytes = GerarQrCodeBytes(urlValidacao);
-        var pdfBytes = credencial is null
-            ? GerarPdf(doc, urlValidacao, qrCodeBytes)
-            : GerarPdfCredencial(credencial, doc.AssinantePrincipal.Nome, doc.AssinantePrincipal.Cargo, qrCodeBytes);
-        var prefixo = credencial is null ? "documento" : "credencial";
+        var pdfBytes = GerarPdfPorTemplate(doc, credencial, urlValidacao, qrCodeBytes);
+        var prefixo = ObterPrefixoArquivo(doc, credencial);
         var fileName = $"{prefixo}-{doc.NumeroDocumento.Replace("/", "-").Replace(" ", "-").ToLowerInvariant()}.pdf";
 
         return new DocumentoPdfResultadoDto(fileName, pdfBytes);
@@ -377,6 +373,58 @@ public sealed class DocumentoService : IDocumentoService
     private static bool EhTemplateCredencial(DocumentosEmitido doc)
     {
         return doc.Serie.Template.Nome.Contains("CREDENCIAL", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool EhTemplatePassePastoral(DocumentosEmitido doc)
+    {
+        var nome = doc.Serie.Template.Nome;
+        return nome.Contains("PASSE", StringComparison.OrdinalIgnoreCase)
+            || nome.Contains("IDENTIFICAÇÃO PASTORAL", StringComparison.OrdinalIgnoreCase)
+            || nome.Contains("IDENTIFICACAO PASTORAL", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool EhTemplateCertificado(DocumentosEmitido doc)
+    {
+        return doc.Serie.Template.Nome.Contains("CERTIFICADO", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static byte[] GerarPdfPorTemplate(
+        DocumentosEmitido doc,
+        CredencialResultadoDto? credencial,
+        string urlValidacao,
+        byte[] qrCodeBytes)
+    {
+        if (credencial is not null)
+        {
+            return GerarPdfCredencial(credencial, doc.AssinantePrincipal.Nome, doc.AssinantePrincipal.Cargo, qrCodeBytes);
+        }
+
+        if (EhTemplatePassePastoral(doc))
+        {
+            return GerarPdfPassePastoral(doc, urlValidacao, qrCodeBytes);
+        }
+
+        if (EhTemplateCertificado(doc))
+        {
+            return GerarPdfCertificado(doc, urlValidacao, qrCodeBytes);
+        }
+
+        return GerarPdf(doc, urlValidacao, qrCodeBytes);
+    }
+
+    private static string ObterPrefixoArquivo(DocumentosEmitido doc, CredencialResultadoDto? credencial)
+    {
+        if (credencial is not null)
+        {
+            return "credencial";
+        }
+
+        if (EhTemplatePassePastoral(doc))
+        {
+            return "passe-pastoral";
+        }
+
+        return EhTemplateCertificado(doc) ? "certificado" : "documento";
     }
 
     private async Task<int> ObterAnoExercicioAsync(int anoPadrao, CancellationToken cancellationToken)
@@ -615,6 +663,358 @@ public sealed class DocumentoService : IDocumentoService
         }).GeneratePdf();
     }
 
+    private static byte[] GerarPdfPassePastoral(DocumentosEmitido doc, string urlValidacao, byte[] qrCodeBytes)
+    {
+        const string navy = "#071D3B";
+        const string gold = "#D5A12C";
+        const string red = "#9D1D32";
+        var logoBytes = CarregarLogo();
+        var funcao = doc.Pessoa.Funcao?.Nome ?? "PASTOR";
+        var categoria = string.IsNullOrWhiteSpace(doc.Pessoa.Funcao?.Nome) ? "MINISTRO" : doc.Pessoa.Funcao!.Nome;
+        var estrutura = doc.EstruturaIgreja?.Nome ?? doc.Comunidade.Nome;
+        var municipio = doc.EstruturaIgreja?.Municipio ?? doc.Comunidade.Municipio;
+        var dataValidade = doc.DataFim != default ? doc.DataFim : doc.DataEmissao.AddMonths(doc.ValidadeMeses);
+        var fotoBytes = CarregarFotoPessoa(doc.Pessoa.FotoUrl);
+
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(22);
+                page.DefaultTextStyle(text => text.FontFamily("Arial").FontSize(9).FontColor(navy));
+                page.Background().Background("#F2F2EC");
+
+                page.Content().Column(column =>
+                {
+                    column.Spacing(10);
+                    column.Item().AlignCenter().Text("PASSE DE IDENTIFICAÇÃO PASTORAL")
+                        .Bold().FontSize(18).FontColor(navy);
+
+                    column.Item().Row(row =>
+                    {
+                        row.RelativeItem().Height(285).Element(card =>
+                            DesenharPasseFrente(
+                                card,
+                                doc,
+                                logoBytes,
+                                fotoBytes,
+                                categoria,
+                                funcao,
+                                estrutura,
+                                dataValidade,
+                                navy,
+                                gold,
+                                red));
+
+                        row.ConstantItem(16);
+
+                        row.RelativeItem().Height(285).Element(card =>
+                            DesenharPasseVerso(card, doc, qrCodeBytes, urlValidacao, navy, gold));
+                    });
+                });
+            });
+        }).GeneratePdf();
+
+        static void Campo(ColumnDescriptor column, string titulo, string? valor, string? cor = null)
+        {
+            column.Item().Row(row =>
+            {
+                row.ConstantItem(88).Text($"{titulo}:").Bold().FontSize(8).FontColor(Colors.Black);
+                row.RelativeItem().Text(valor ?? "---").Bold().FontSize(8).FontColor(cor ?? Colors.Black);
+            });
+        }
+
+        static string GerarFaixaDouradaGradiente()
+        {
+            return """
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 90" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="goldBand" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#F7E174"/>
+                      <stop offset="35%" stop-color="#D5A12C"/>
+                      <stop offset="65%" stop-color="#FFF0A3"/>
+                      <stop offset="100%" stop-color="#B98318"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="900" height="90" fill="url(#goldBand)"/>
+                  <path d="M0 70 C180 40 300 95 480 58 C650 24 760 42 900 18 L900 90 L0 90 Z" fill="#ffffff" opacity="0.55"/>
+                </svg>
+                """;
+        }
+
+        static string GerarFundoDouradoGradiente()
+        {
+            return """
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="bodyGold" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#FFF7B2"/>
+                      <stop offset="18%" stop-color="#EFD64E"/>
+                      <stop offset="45%" stop-color="#D4A000"/>
+                      <stop offset="72%" stop-color="#F6E688"/>
+                      <stop offset="100%" stop-color="#FFFFFF"/>
+                    </linearGradient>
+                    <radialGradient id="softLight" cx="82%" cy="38%" r="65%">
+                      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+                      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.42"/>
+                      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+                  <rect width="900" height="260" fill="url(#bodyGold)"/>
+                  <rect width="900" height="260" fill="url(#softLight)"/>
+                  <path d="M0 32 C160 5 270 44 400 25 C570 0 700 42 900 18 L900 0 L0 0 Z" fill="#ffffff" opacity="0.42"/>
+                </svg>
+                """;
+        }
+
+        static void DesenharPasseFrente(
+            IContainer container,
+            DocumentosEmitido doc,
+            byte[] logoBytes,
+            byte[]? fotoBytes,
+            string categoria,
+            string funcao,
+            string estrutura,
+            DateTime dataValidade,
+            string navy,
+            string gold,
+            string red)
+        {
+            container
+                .Border(2)
+                .BorderColor(navy)
+                .CornerRadius(18)
+                .Background(Colors.White)
+                .Column(card =>
+                {
+                    card.Item().Padding(12).Row(header =>
+                    {
+                        header.ConstantItem(54).Height(54).Image(logoBytes).FitArea();
+                        header.RelativeItem().PaddingLeft(10).Column(title =>
+                        {
+                            title.Item().Text("I.R.E.U.A").Bold().FontFamily("Times New Roman").FontSize(28).FontColor("#4179B5");
+                            title.Item().Text("IGREJA DE REAVIVAMENTO ESPIRITUAL UNIDA DE ANGOLA").Bold().FontSize(7).FontColor("#4179B5");
+                            title.Item().Text("DIÁRIO DA REPÚBLICA I Série nº 79/04/24").Bold().FontSize(7).FontColor(Colors.Black);
+                        });
+                    });
+
+                    card.Item().Height(34).Layers(layer =>
+                    {
+                        layer.Layer().Svg(GerarFaixaDouradaGradiente());
+                        layer.PrimaryLayer().AlignCenter().AlignMiddle()
+                            .Text($"CREDENCIAL Nº {doc.NumeroDocumento.Replace(" ", "")}")
+                            .Bold().FontSize(13).FontColor(red);
+                    });
+
+                    card.Item().Height(173).Layers(bodyLayer =>
+                    {
+                        bodyLayer.Layer().Svg(GerarFundoDouradoGradiente());
+                        bodyLayer.PrimaryLayer().Padding(12).Row(data =>
+                        {
+                            data.RelativeItem().Column(fields =>
+                            {
+                                Campo(fields, "NOME", doc.Pessoa.Nome.ToUpperInvariant());
+                                Campo(fields, "CATEGORIA", categoria.ToUpperInvariant());
+                                Campo(fields, "MINISTÉRIO", estrutura.ToUpperInvariant());
+                                Campo(fields, "CARGO", funcao.ToUpperInvariant());
+                                Campo(fields, "DENOMINAÇÃO", "I.R.E.U.A");
+                                Campo(fields, "EMITIDO EM", doc.DataEmissao.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                                Campo(fields, "VÁLIDO ATÉ", dataValidade.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                            });
+
+                            data.ConstantItem(92).PaddingTop(4).Height(122).AlignTop().Border(1).BorderColor(Colors.Grey.Medium)
+                                .Background(Colors.Grey.Lighten3)
+                                .Element(photo =>
+                                {
+                                    if (fotoBytes is { Length: > 0 })
+                                    {
+                                        photo.Image(fotoBytes).FitArea();
+                                    }
+                                    else
+                                    {
+                                        photo.AlignCenter().AlignMiddle().Text("FOTO").Bold().FontSize(14).FontColor(Colors.Grey.Darken1);
+                                    }
+                                });
+                        });
+                    });
+                });
+        }
+
+        static void DesenharPasseVerso(
+            IContainer container,
+            DocumentosEmitido doc,
+            byte[] qrCodeBytes,
+            string urlValidacao,
+            string navy,
+            string gold)
+        {
+            container
+                .Border(2)
+                .BorderColor(navy)
+                .CornerRadius(18)
+                .Background(Colors.White)
+                .Padding(16)
+                .Column(column =>
+                {
+                    column.Item().AlignCenter().Text("USO OFICIAL").Bold().FontSize(16).FontColor(navy);
+                    column.Item().PaddingTop(10).Text("Pede-se às autoridades civis, policiais e militares que prestem maior atenção ao portador deste cartão em caso de necessidade.")
+                        .Bold().FontSize(13).LineHeight(1.25f).FontColor(Colors.Black).AlignCenter();
+
+                    column.Item().PaddingTop(10).Text($"Luanda, aos {doc.DataEmissao:dd/MM/yyyy}")
+                        .Bold().FontSize(11).AlignCenter();
+
+                    column.Item().PaddingTop(12).Row(row =>
+                    {
+                        row.ConstantItem(92).Image(qrCodeBytes).FitArea();
+                        row.RelativeItem().PaddingLeft(12).Column(validation =>
+                        {
+                            validation.Item().Text("VALIDAÇÃO DIGITAL").Bold().FontSize(9).FontColor(navy);
+                            validation.Item().Text(FormatarCodigoVerificacao(doc.CodigoValidacao)).Bold().FontSize(11).FontColor(gold);
+                            validation.Item().Text(urlValidacao).FontSize(6).FontColor(Colors.Grey.Darken2);
+                        });
+                    });
+
+                    column.Item().PaddingTop(14).AlignCenter().Text("____________________________");
+                    column.Item().AlignCenter().Text(doc.AssinantePrincipal.Cargo.ToUpperInvariant()).Bold().FontSize(9);
+                    column.Item().AlignCenter().Text(doc.AssinantePrincipal.Nome.ToUpperInvariant()).Bold().FontSize(9);
+                });
+        }
+    }
+
+    private static byte[] GerarPdfCertificado(DocumentosEmitido doc, string urlValidacao, byte[] qrCodeBytes)
+    {
+        const string navy = "#0B2447";
+        const string gold = "#C79A32";
+        var logoBytes = CarregarLogo();
+        var cultura = CultureInfo.GetCultureInfo("pt-PT");
+        var titulo = doc.Serie.Template.Nome.Trim().ToUpperInvariant();
+        var subtitulo = ObterSubtituloCertificado(titulo);
+        var municipio = doc.EstruturaIgreja?.Municipio ?? doc.Comunidade.Municipio;
+        var estrutura = doc.EstruturaIgreja?.Nome ?? doc.Comunidade.Nome;
+
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(28);
+                page.DefaultTextStyle(text => text.FontFamily("Times New Roman").FontSize(13).FontColor(navy));
+                page.Background().Background("#FCFAF4");
+
+                page.Content()
+                    .Border(2)
+                    .BorderColor(gold)
+                    .Padding(8)
+                    .Border(1)
+                    .BorderColor(navy)
+                    .Padding(28)
+                    .Column(column =>
+                    {
+                        column.Spacing(10);
+                        column.Item().Row(header =>
+                        {
+                            header.ConstantItem(72).Image(logoBytes).FitArea();
+                            header.RelativeItem().AlignMiddle().Column(title =>
+                            {
+                                title.Item().AlignCenter().Text("I.R.E.U.A").Bold().FontFamily("Times New Roman").FontSize(30).FontColor(navy);
+                                title.Item().AlignCenter().Text("Igreja de Reavivamento Espiritual Unida de Angola")
+                                    .Bold().FontSize(13).FontColor(navy);
+                                title.Item().AlignCenter().Text("Decreto Executivo nº85/24 - Diário da República Série I, Nº79 de 29 de Abril de 2024")
+                                    .Italic().FontSize(8).FontColor(Colors.Grey.Darken2);
+                            });
+                            header.ConstantItem(72).AlignCenter().AlignMiddle().Image(qrCodeBytes).FitArea();
+                        });
+
+                        column.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(gold);
+                        column.Item().AlignCenter().Text(titulo).Bold().FontSize(26).FontColor(navy);
+                        column.Item().AlignCenter().Text(subtitulo).Italic().FontSize(12).FontColor(gold);
+
+                        column.Item().PaddingTop(8).AlignCenter().Text("Certifica-se que").Italic().FontSize(14);
+                        column.Item().AlignCenter().Text(doc.Pessoa.Nome.ToUpperInvariant())
+                            .Bold().FontSize(24).FontColor(Colors.Black);
+                        column.Item().AlignCenter().Text($"BI Nº {doc.Pessoa.NumeroDocumento ?? "---"}")
+                            .FontSize(11).FontColor(Colors.Grey.Darken2);
+
+                        column.Item().PaddingHorizontal(22).Text(MontarTextoCertificado(doc, titulo, estrutura, municipio.Municipio1))
+                            .Justify()
+                            .LineHeight(1.25f)
+                            .FontSize(13);
+
+                        column.Item().PaddingHorizontal(22).Text(doc.ClausulaGarantiaAplicada)
+                            .Justify()
+                            .LineHeight(1.25f)
+                            .FontSize(11);
+
+                        column.Item().PaddingTop(2).AlignCenter().Text(
+                            $"Emitido em Luanda, aos {doc.DataEmissao.ToString("dd", cultura)} de {doc.DataEmissao.ToString("MMMM", cultura)} de {doc.DataEmissao:yyyy}.")
+                            .FontSize(11);
+
+                        column.Item().PaddingTop(16).Row(signatures =>
+                        {
+                            signatures.RelativeItem().AlignCenter().Column(signature =>
+                            {
+                                signature.Item().AlignCenter().Text("____________________________");
+                                signature.Item().AlignCenter().Text(doc.AssinantePrincipal.Cargo.ToUpperInvariant()).Bold().FontSize(10);
+                                signature.Item().AlignCenter().Text(doc.AssinantePrincipal.Nome.ToUpperInvariant()).FontSize(9);
+                            });
+
+                            signatures.RelativeItem().AlignCenter().Column(signature =>
+                            {
+                                signature.Item().AlignCenter().Text("____________________________");
+                                signature.Item().AlignCenter().Text(doc.AssinanteAuxiliar?.Cargo.ToUpperInvariant() ?? "SECRETARIA").Bold().FontSize(10);
+                                signature.Item().AlignCenter().Text(doc.AssinanteAuxiliar?.Nome.ToUpperInvariant() ?? string.Empty).FontSize(9);
+                            });
+                        });
+
+                        column.Item().PaddingTop(6).Text($"Código de validação: {FormatarCodigoVerificacao(doc.CodigoValidacao)} | {urlValidacao}")
+                            .AlignCenter().FontSize(7).FontColor(Colors.Grey.Darken1);
+                    });
+            });
+        }).GeneratePdf();
+    }
+
+    private static string ObterSubtituloCertificado(string titulo)
+    {
+        if (titulo.Contains("CRIAN", StringComparison.OrdinalIgnoreCase)) return "Apresentação e bênção de criança";
+        if (titulo.Contains("CONSAGRA", StringComparison.OrdinalIgnoreCase)) return "Reconhecimento e consagração ministerial";
+        if (titulo.Contains("BATIS", StringComparison.OrdinalIgnoreCase)) return "Confissão pública de fé";
+        if (titulo.Contains("CASAMENTO", StringComparison.OrdinalIgnoreCase)) return "Bênção matrimonial";
+        return "Documento oficial emitido pela I.R.E.U.A";
+    }
+
+    private static string MontarTextoCertificado(
+        DocumentosEmitido doc,
+        string titulo,
+        string estrutura,
+        string? municipio)
+    {
+        var nome = doc.Pessoa.Nome.ToUpperInvariant();
+        var local = $"{estrutura}, Município de {municipio ?? "---"}, Bairro {doc.Bairro}";
+
+        if (titulo.Contains("CRIAN", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"foi apresentado(a) perante Deus e a Igreja em culto público realizado na {local}. Este acto representa gratidão a Deus pela vida de {nome} e compromisso espiritual da família com a orientação cristã.";
+        }
+
+        if (titulo.Contains("CONSAGRA", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"foi consagrado(a) para o exercício do ministério pastoral na I.R.E.U.A, ficando reconhecido(a) para servir com fidelidade, zelo e responsabilidade na {local}.";
+        }
+
+        if (titulo.Contains("BATIS", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"recebeu o batismo em nome da fé cristã, confessando publicamente o seu compromisso com Deus e com a comunhão da Igreja, em cerimónia realizada na {local}.";
+        }
+
+        if (titulo.Contains("CASAMENTO", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"participou na celebração e bênção matrimonial realizada perante Deus e a Igreja, sob orientação pastoral da I.R.E.U.A, na {local}.";
+        }
+
+        return $"encontra-se reconhecido(a) pela I.R.E.U.A no âmbito da {local}, conforme os registos existentes no sistema de gestão da Igreja.";
+    }
+
     private static byte[] GerarPdfCredencial(
         CredencialResultadoDto credencial,
         string nomeAssinante,
@@ -797,6 +1197,37 @@ public sealed class DocumentoService : IDocumentoService
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
         return buffer.ToArray();
+    }
+
+    private static byte[]? CarregarFotoPessoa(string? fotoUrl)
+    {
+        if (string.IsNullOrWhiteSpace(fotoUrl))
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(fotoUrl, UriKind.Absolute, out var uri) && !uri.IsFile)
+        {
+            return null;
+        }
+
+        var relativePath = fotoUrl.Trim().Replace('\\', Path.DirectorySeparatorChar).TrimStart('/', '\\');
+        var candidates = new[]
+        {
+            Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", relativePath),
+            Path.Combine(AppContext.BaseDirectory, "wwwroot", relativePath),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "wwwroot", relativePath))
+        };
+
+        foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (File.Exists(candidate))
+            {
+                return File.ReadAllBytes(candidate);
+            }
+        }
+
+        return null;
     }
 
     private static string MontarCargoAssinante(AssinantesDocumento assinante)

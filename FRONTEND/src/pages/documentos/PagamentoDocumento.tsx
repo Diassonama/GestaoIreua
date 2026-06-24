@@ -38,7 +38,10 @@ export function PagamentoDocumento() {
   const [formasPagamento, setFormasPagamento] = useState<FormaPagamento[]>([]);
   const [labels, setLabels] = useState<Record<string, Map<number, string>>>({});
   const [formaPagamentoId, setFormaPagamentoId] = useState<number | "">("");
-  const [documentoId, setDocumentoId] = useState<number | null>(null);
+  const [documentoId, setDocumentoId] = useState<number | null>(() => {
+    const id = Number(emissao?.id);
+    return Number.isFinite(id) && id > 0 ? id : null;
+  });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -84,6 +87,20 @@ export function PagamentoDocumento() {
   if (!emissao || loading) return <Loading label="A preparar o pagamento..." />;
 
   const confirmar = async () => {
+    if (documentoId && emissao?.pago) {
+      setSubmitting(true);
+      setError("");
+      try {
+        await resourceService.download(resources.documentos, String(documentoId));
+        navigate("/documentos", { replace: true });
+      } catch (requestError) {
+        setError(getApiError(requestError));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (!formaPagamentoId) {
       setError("Selecione a forma de pagamento.");
       return;
@@ -143,7 +160,7 @@ export function PagamentoDocumento() {
         <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, mt: 3 }}>
           <Button startIcon={<ArrowBackOutlined />} onClick={() => navigate(-1)} disabled={submitting}>Voltar</Button>
           <Button variant="contained" startIcon={<PaymentOutlined />} onClick={confirmar} disabled={submitting || !preco}>
-            {submitting ? "A processar..." : "Confirmar pagamento e emitir"}
+            {submitting ? "A processar..." : documentoId && emissao.pago ? "Baixar documento" : "Confirmar pagamento e emitir"}
           </Button>
         </Box>
       </Paper>

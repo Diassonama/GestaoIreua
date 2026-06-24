@@ -17,34 +17,12 @@ import { ResourceDetails } from "../pages/resources/ResourceDetails";
 import { ResourceForm } from "../pages/resources/ResourceForm";
 import { ResourceList } from "../pages/resources/ResourceList";
 import { Unauthorized } from "../pages/unauthorized/Unauthorized";
-import type { AppRole } from "../types/auth";
+import { MenuRoute } from "./MenuRoute";
 import { PrivateRoute } from "./PrivateRoute";
-
-const rolesByResource: Record<string, AppRole[]> = {
-  documentos: ["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"],
-  "templates-documento": ["ADMINISTRADOR"],
-  "precos-documento": ["ADMINISTRADOR"],
-  comunidades: ["ADMINISTRADOR", "SECRETARIA"],
-  pessoas: ["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"],
-  estruturas: ["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"],
-  funcoes: ["ADMINISTRADOR"],
-  "tipos-pessoa": ["ADMINISTRADOR"],
-  generos: ["ADMINISTRADOR"],
-  "estados-civis": ["ADMINISTRADOR"],
-  enderecos: ["ADMINISTRADOR", "SECRETARIA"],
-  contactos: ["ADMINISTRADOR", "SECRETARIA"],
-  visitantes: ["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"],
-  "anexos-ministro": ["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"],
-  "tipos-documentos-anexo": ["ADMINISTRADOR"],
-  "logs-auditoria": ["ADMINISTRADOR"],
-  menus: ["ADMINISTRADOR"],
-  perfis: ["ADMINISTRADOR"],
-};
 
 function ResourceAccess({ children }: { children: React.ReactNode }) {
   const { resourceKey = "" } = useParams();
-  const roles = rolesByResource[resourceKey] || ["ADMINISTRADOR"];
-  return <PrivateRoute allowedRoles={roles}>{children}</PrivateRoute>;
+  return <MenuRoute key={resourceKey}>{children}</MenuRoute>;
 }
 
 export function AppRoutes() {
@@ -63,16 +41,16 @@ export function AppRoutes() {
         }
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/relatorios" element={<PrivateRoute allowedRoles={["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"]}><Relatorios /></PrivateRoute>} />
-        <Route path="/configuracoes" element={<PrivateRoute allowedRoles={["ADMINISTRADOR"]}><Configuracoes /></PrivateRoute>} />
+        <Route path="/dashboard" element={<MenuRoute><Dashboard /></MenuRoute>} />
+        <Route path="/relatorios" element={<MenuRoute><Relatorios /></MenuRoute>} />
+        <Route path="/configuracoes" element={<MenuRoute><Configuracoes /></MenuRoute>} />
         <Route path="/unauthorized" element={<Unauthorized />} />
-        <Route path="/documentos/pagamento" element={<PrivateRoute allowedRoles={["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"]}><PagamentoDocumento /></PrivateRoute>} />
-        <Route path="/financeiro/caixa" element={<PrivateRoute allowedRoles={["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"]}><CaixaDashboard /></PrivateRoute>} />
-        <Route path="/financeiro/movimentos" element={<PrivateRoute allowedRoles={["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"]}><MovimentosCaixa /></PrivateRoute>} />
-        <Route path="/financeiro/dividas" element={<PrivateRoute allowedRoles={["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"]}><DividasCotas /></PrivateRoute>} />
-        <Route path="/financeiro/cotas/pagar" element={<PrivateRoute allowedRoles={["ADMINISTRADOR", "SECRETARIA", "LIDER_COMUNIDADE"]}><PagamentoCotas /></PrivateRoute>} />
-        <Route path="/permissoes" element={<PrivateRoute allowedRoles={["ADMINISTRADOR"]}><PermissoesPerfil /></PrivateRoute>} />
+        <Route path="/documentos/pagamento" element={<MenuRoute><PagamentoDocumento /></MenuRoute>} />
+        <Route path="/financeiro/caixa" element={<MenuRoute><CaixaDashboard /></MenuRoute>} />
+        <Route path="/financeiro/movimentos" element={<MenuRoute><MovimentosCaixa /></MenuRoute>} />
+        <Route path="/financeiro/dividas" element={<MenuRoute><DividasCotas /></MenuRoute>} />
+        <Route path="/financeiro/cotas/pagar" element={<MenuRoute><PagamentoCotas /></MenuRoute>} />
+        <Route path="/permissoes" element={<MenuRoute><PermissoesPerfil /></MenuRoute>} />
 
         <Route path="/:resourceKey" element={<ResourceAccess><ResourceList /></ResourceAccess>} />
         <Route path="/:resourceKey/novo" element={<ResourceAccess><ResourceForm /></ResourceAccess>} />

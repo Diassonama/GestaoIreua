@@ -46,7 +46,16 @@ public sealed class ComunidadeService : IComunidadeService
                 controlo.Incrementar();
                 _dbContext.ControloSequencialGlobals.Update(controlo);
 
-                novaComunidade = new Comunidade(dto.Nome, dto.Bairro, dto.MunicipioId, dto.Rua, dto.NomeLider);
+                novaComunidade = new Comunidade(
+                    dto.Nome,
+                    dto.Bairro,
+                    dto.MunicipioId,
+                    dto.Rua,
+                    dto.NomeLider,
+                    dto.NumeroEstimadoFieis,
+                    dto.ResponsavelProvincial,
+                    dto.ResponsavelMunicipal,
+                    dto.ResponsavelLocal);
 
                 var codigo = $"{PrefixoCodigo}-{controlo.UltimoNumero.ToString().PadLeft(4, '0')}";
                 novaComunidade.DefinirCodigo(codigo);
@@ -85,6 +94,11 @@ public sealed class ComunidadeService : IComunidadeService
         comunidade.AlterarNome(dto.Nome);
         comunidade.AlterarEndereco(dto.Bairro, dto.MunicipioId, dto.Rua);
         comunidade.AlterarNomeLider(dto.NomeLider);
+        comunidade.AlterarDadosRelatorio(
+            dto.NumeroEstimadoFieis,
+            dto.ResponsavelProvincial,
+            dto.ResponsavelMunicipal,
+            dto.ResponsavelLocal);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         return comunidade;

@@ -47,6 +47,13 @@ export interface CotaFinanceira {
 export const moeda = (valor: number) =>
   Number(valor || 0).toLocaleString("pt-AO", { style: "currency", currency: "AOA" });
 
+export const nomeMes = (mes: number) => {
+  if (mes < 1 || mes > 12) return String(mes);
+  const data = new Date(2026, mes - 1, 1);
+  const nome = data.toLocaleDateString("pt-AO", { month: "long" });
+  return nome.charAt(0).toLocaleUpperCase("pt-AO") + nome.slice(1);
+};
+
 export const dataLocal = (valor: string) =>
   new Date(valor.endsWith("Z") ? valor : `${valor}Z`)
     .toLocaleString("pt-AO", { dateStyle: "short", timeStyle: "short" });

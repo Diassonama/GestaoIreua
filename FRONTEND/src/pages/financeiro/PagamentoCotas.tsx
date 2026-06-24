@@ -6,7 +6,7 @@ import { api, getApiError } from "../../api/axiosConfig";
 import { PageHeader } from "../../components/PageHeader/PageHeader";
 import { loadRelationOptions, type RelationOption } from "../../config/relations";
 import type { CotaFinanceira } from "../../types/financeiro";
-import { moeda } from "../../types/financeiro";
+import { moeda, nomeMes } from "../../types/financeiro";
 
 interface FormaPagamento { id: number; nome: string; isActive: boolean }
 interface TipoTransacao { id: number; codigo: string; nome: string; isActive: boolean }
@@ -113,7 +113,7 @@ export function PagamentoCotas() {
           <MenuItem value="">Todas as comunidades</MenuItem>{comunidades.map((item) => <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>)}
         </TextField>
         <TextField select label="Cota em aberto" value={cotaId} onChange={(event) => setCotaId(Number(event.target.value))} disabled={loading} required>
-          {cotasFiltradas.map((item) => <MenuItem key={item.id} value={item.id}>{item.comunidadeNome} - {String(item.mes).padStart(2, "0")}/{item.ano} - saldo {moeda(item.saldoEmDivida)}</MenuItem>)}
+          {cotasFiltradas.map((item) => <MenuItem key={item.id} value={item.id}>{item.comunidadeNome} - {nomeMes(item.mes)} de {item.ano} - saldo {moeda(item.saldoEmDivida)}</MenuItem>)}
         </TextField>
       </Box>
 

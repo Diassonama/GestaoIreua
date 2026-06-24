@@ -5,7 +5,9 @@ using IREUA.Domain.Entities;
 using IREUA.Infrastructure;
 using IREUA.Infrastructure.Persistence.Legacy;
 using IREUA.Infrastructure.Persistence;
+using IREUA.WebAPI.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -13,8 +15,14 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddScoped<MenuPermissionFilter>();
+builder.Services.AddScoped<AuditLogFilter>();
 builder.Services
-    .AddControllers()
+    .AddControllers(options =>
+    {
+        options.Filters.AddService<MenuPermissionFilter>();
+        options.Filters.AddService<AuditLogFilter>();
+    })
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
@@ -100,7 +108,12 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 

@@ -1,6 +1,7 @@
 using IREUA.Application.Common.DTOs;
 using IREUA.Domain.Entities.Scaffolded;
 using IREUA.Infrastructure.Persistence.Legacy;
+using IREUA.WebAPI.Security;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,91 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
         throw new NotSupportedException("Use o endpoint cadastrar-ministro com DTO.");
     }
 
+    [HttpGet]
+    public override async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+    {
+        var scope = User.GetTenantScope();
+        var query = _dbContext.Pessoas
+            .AsNoTracking()
+            .Where(item =>
+                (!scope.ComunidadeId.HasValue || item.ComunidadeId == scope.ComunidadeId.Value)
+                && (!scope.EstruturaIgrejaId.HasValue || item.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value));
+
+        var pessoas = await query
+            .OrderBy(item => item.Nome)
+            .Select(item => new PessoaListaDto(
+                item.Id,
+                item.Nome,
+                item.NumeroDocumento,
+                item.TipoPessoaId,
+                item.FuncaoId,
+                item.ComunidadeId,
+                item.EstruturaIgrejaId,
+                item.DataNascimento,
+                item.GeneroId,
+                item.EstadoCivilId,
+                item.FormacaoAcademicaId,
+                item.FormacaoReligiosaId,
+                item.FotoUrl,
+                item.IsActive,
+                item.DataCriacao))
+            .ToListAsync(cancellationToken);
+
+        return Ok(pessoas);
+    }
+
+    [HttpGet("{id}")]
+    public override async Task<IActionResult> GetById([FromRoute] string id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(id, out var pessoaId))
+        {
+            return BadRequest(new { mensagem = "Identificador inválido." });
+        }
+
+        var scope = User.GetTenantScope();
+        var pessoa = await _dbContext.Pessoas
+            .AsNoTracking()
+            .Where(item =>
+                item.Id == pessoaId
+                && (!scope.ComunidadeId.HasValue || item.ComunidadeId == scope.ComunidadeId.Value)
+                && (!scope.EstruturaIgrejaId.HasValue || item.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value))
+            .Select(item => new PessoaListaDto(
+                item.Id,
+                item.Nome,
+                item.NumeroDocumento,
+                item.TipoPessoaId,
+                item.FuncaoId,
+                item.ComunidadeId,
+                item.EstruturaIgrejaId,
+                item.DataNascimento,
+                item.GeneroId,
+                item.EstadoCivilId,
+                item.FormacaoAcademicaId,
+                item.FormacaoReligiosaId,
+                item.FotoUrl,
+                item.IsActive,
+                item.DataCriacao))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return pessoa is null ? NotFound() : Ok(pessoa);
+    }
+
+    [HttpGet("selecionar")]
+    public async Task<IActionResult> Selecionar(CancellationToken cancellationToken)
+    {
+        var scope = User.GetTenantScope();
+        var pessoas = await _dbContext.Pessoas
+            .AsNoTracking()
+            .Where(item =>
+                item.IsActive
+                && (!scope.ComunidadeId.HasValue || item.ComunidadeId == scope.ComunidadeId.Value)
+                && (!scope.EstruturaIgrejaId.HasValue || item.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value))
+            .OrderBy(item => item.Nome)
+            .Select(item => new OpcaoSelecaoDto(item.Id, item.Nome, item.ComunidadeId))
+            .ToListAsync(cancellationToken);
+
+        return Ok(pessoas);
+    }
 
     [HttpPost("cadastrar-ministro")]
     public async Task<IActionResult> CadastrarMinistro([FromBody] CriarPessoaMinistroDto dto, CancellationToken cancellationToken)
@@ -36,6 +122,33 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
             var estruturaIgrejaId = dto.EstruturaIgrejaId.HasValue && dto.EstruturaIgrejaId.Value > 0
                 ? dto.EstruturaIgrejaId
                 : null;
+            if (!EscopoPermitePessoa(dto.ComunidadeId, estruturaIgrejaId))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { mensagem = "Não tem permissão para cadastrar pessoas fora do seu escopo." });
+            }
+
+            var tipoPessoa = await _dbContext.TipoPessoas
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == dto.TipoPessoaId, cancellationToken);
+
+            if (tipoPessoa is null)
+            {
+                return BadRequest(new { mensagem = "Tipo de pessoa inválido." });
+            }
+
+            var formacaoAcademicaNaoInformadaId = await ObterFormacaoAcademicaNaoInformadaIdAsync(cancellationToken);
+            var formacaoReligiosaNaoInformadaId = await ObterFormacaoReligiosaNaoInformadaIdAsync(cancellationToken);
+            var formacaoAcademicaId = dto.FormacaoAcademicaId is > 0
+                ? dto.FormacaoAcademicaId.Value
+                : formacaoAcademicaNaoInformadaId;
+            var formacaoReligiosaId = dto.FormacaoReligiosaId is > 0
+                ? dto.FormacaoReligiosaId.Value
+                : formacaoReligiosaNaoInformadaId;
+
+            if (EhServo(tipoPessoa) && (formacaoAcademicaId == formacaoAcademicaNaoInformadaId || formacaoReligiosaId == formacaoReligiosaNaoInformadaId))
+            {
+                return BadRequest(new { mensagem = "Para Servo, informe a formação académica e a formação religiosa." });
+            }
 
             var documentoExiste = await _dbContext.Pessoas
                 .AnyAsync(
@@ -67,7 +180,11 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
                         estruturaIgrejaId,
                         dto.DataNascimento,
                         dto.GeneroId,
-                        dto.EstadoCivilId);
+                        dto.EstadoCivilId,
+                        formacaoAcademica: dto.FormacaoAcademica,
+                        formacaoReligiosa: dto.FormacaoReligiosa,
+                        formacaoAcademicaId: formacaoAcademicaId,
+                        formacaoReligiosaId: formacaoReligiosaId);
 
                     _dbContext.Pessoas.Add(novaPessoa);
                     await _dbContext.SaveChangesAsync(cancellationToken);
@@ -114,6 +231,94 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
         return CadastrarMinistro(dto, cancellationToken);
     }
 
+    [HttpPut("atualizar/{id:int}")]
+    public async Task<IActionResult> Atualizar(
+        [FromRoute] int id,
+        [FromBody] CriarPessoaMinistroDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var scope = User.GetTenantScope();
+            var pessoa = await _dbContext.Pessoas
+                .Where(item =>
+                    item.Id == id
+                    && (!scope.ComunidadeId.HasValue || item.ComunidadeId == scope.ComunidadeId.Value)
+                    && (!scope.EstruturaIgrejaId.HasValue || item.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value))
+                .SingleOrDefaultAsync(cancellationToken);
+            if (pessoa is null)
+            {
+                return NotFound(new { mensagem = "Pessoa não encontrada." });
+            }
+
+            var tipoPessoa = await _dbContext.TipoPessoas
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == dto.TipoPessoaId, cancellationToken);
+
+            if (tipoPessoa is null)
+            {
+                return BadRequest(new { mensagem = "Tipo de pessoa inválido." });
+            }
+
+            var numeroDocumentoNormalizado = dto.NumeroDocumento.Trim().ToUpperInvariant();
+            var documentoExiste = await _dbContext.Pessoas
+                .AnyAsync(
+                    item => item.Id != id
+                        && item.NumeroDocumento != null
+                        && item.NumeroDocumento.ToUpper() == numeroDocumentoNormalizado,
+                    cancellationToken);
+
+            if (documentoExiste)
+            {
+                return BadRequest(new { mensagem = "Ja existe uma pessoa cadastrada com este numero de Bilhete de Identidade." });
+            }
+
+            var formacaoAcademicaNaoInformadaId = await ObterFormacaoAcademicaNaoInformadaIdAsync(cancellationToken);
+            var formacaoReligiosaNaoInformadaId = await ObterFormacaoReligiosaNaoInformadaIdAsync(cancellationToken);
+            var formacaoAcademicaId = dto.FormacaoAcademicaId is > 0
+                ? dto.FormacaoAcademicaId.Value
+                : formacaoAcademicaNaoInformadaId;
+            var formacaoReligiosaId = dto.FormacaoReligiosaId is > 0
+                ? dto.FormacaoReligiosaId.Value
+                : formacaoReligiosaNaoInformadaId;
+
+            if (EhServo(tipoPessoa) && (formacaoAcademicaId == formacaoAcademicaNaoInformadaId || formacaoReligiosaId == formacaoReligiosaNaoInformadaId))
+            {
+                return BadRequest(new { mensagem = "Para Servo, informe a formação académica e a formação religiosa." });
+            }
+
+            var estruturaIgrejaId = dto.EstruturaIgrejaId.HasValue && dto.EstruturaIgrejaId.Value > 0
+                ? dto.EstruturaIgrejaId
+                : null;
+            if (!EscopoPermitePessoa(dto.ComunidadeId, estruturaIgrejaId))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { mensagem = "Não tem permissão para atualizar pessoas fora do seu escopo." });
+            }
+
+            pessoa.AlterarCadastro(
+                dto.Nome,
+                dto.TipoPessoaId,
+                dto.ComunidadeId,
+                dto.FuncaoId,
+                estruturaIgrejaId,
+                numeroDocumentoNormalizado,
+                dto.DataNascimento,
+                dto.GeneroId,
+                dto.EstadoCivilId,
+                formacaoAcademicaId,
+                formacaoReligiosaId,
+                dto.FormacaoAcademica,
+                dto.FormacaoReligiosa);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return Ok(pessoa);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { mensagem = ex.Message });
+        }
+    }
+
     [HttpPost("{id:int}/foto")]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<IActionResult> UploadFoto([FromRoute] int id, IFormFile foto, CancellationToken cancellationToken)
@@ -137,7 +342,13 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
             return BadRequest(new { mensagem = "O ficheiro informado não é uma imagem." });
         }
 
-        var pessoa = await _dbContext.Pessoas.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        var scope = User.GetTenantScope();
+        var pessoa = await _dbContext.Pessoas
+            .Where(item =>
+                item.Id == id
+                && (!scope.ComunidadeId.HasValue || item.ComunidadeId == scope.ComunidadeId.Value)
+                && (!scope.EstruturaIgrejaId.HasValue || item.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value))
+            .SingleOrDefaultAsync(cancellationToken);
         if (pessoa is null)
         {
             return NotFound(new { mensagem = "Pessoa não encontrada." });
@@ -165,4 +376,78 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
 
         return Ok(new { fotoUrl = url });
     }
+
+    private async Task<int> ObterFormacaoAcademicaNaoInformadaIdAsync(CancellationToken cancellationToken)
+    {
+        var id = await _dbContext.FormacoesAcademicas
+            .Where(item => item.Nome == "NÃO INFORMADO")
+            .Select(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (id > 0)
+        {
+            return id;
+        }
+
+        var formacao = new FormacaoAcademica("NÃO INFORMADO", "Formação académica não informada.");
+        _dbContext.FormacoesAcademicas.Add(formacao);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return formacao.Id;
+    }
+
+    private async Task<int> ObterFormacaoReligiosaNaoInformadaIdAsync(CancellationToken cancellationToken)
+    {
+        var id = await _dbContext.FormacoesReligiosas
+            .Where(item => item.Nome == "NÃO INFORMADO")
+            .Select(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (id > 0)
+        {
+            return id;
+        }
+
+        var formacao = new FormacaoReligiosa("NÃO INFORMADO", "Formação religiosa não informada.");
+        _dbContext.FormacoesReligiosas.Add(formacao);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return formacao.Id;
+    }
+
+    private static bool EhServo(TipoPessoa tipoPessoa)
+    {
+        return tipoPessoa.Nome.Contains("SERVO", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EscopoPermitePessoa(int comunidadeId, int? estruturaIgrejaId)
+    {
+        var scope = User.GetTenantScope();
+        if (scope.ComunidadeId.HasValue && comunidadeId != scope.ComunidadeId.Value)
+        {
+            return false;
+        }
+
+        if (scope.EstruturaIgrejaId.HasValue && estruturaIgrejaId != scope.EstruturaIgrejaId.Value)
+        {
+            return false;
+        }
+
+        return true;
+    }
 }
+
+public sealed record PessoaListaDto(
+    int Id,
+    string Nome,
+    string? NumeroDocumento,
+    int TipoPessoaId,
+    int? FuncaoId,
+    int ComunidadeId,
+    int? EstruturaIgrejaId,
+    DateOnly? DataNascimento,
+    int GeneroId,
+    int EstadoCivilId,
+    int? FormacaoAcademicaId,
+    int? FormacaoReligiosaId,
+    string? FotoUrl,
+    bool IsActive,
+    DateTime DataCriacao);

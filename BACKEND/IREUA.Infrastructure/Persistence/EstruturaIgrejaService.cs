@@ -55,7 +55,11 @@ public sealed class EstruturaIgrejaService : IEstruturaIgrejaService
                     dto.Bairro,
                     dto.MunicipioId,
                     dto.Rua,
-                    dto.NomeLider
+                    dto.NomeLider,
+                    numeroEstimadoFieis: dto.NumeroEstimadoFieis,
+                    responsavelProvincial: dto.ResponsavelProvincial,
+                    responsavelMunicipal: dto.ResponsavelMunicipal,
+                    responsavelLocal: dto.ResponsavelLocal
                    );
 
                 _dbContext.EstruturasIgrejas.Add(novaEstrutura);
@@ -90,6 +94,11 @@ public sealed class EstruturaIgrejaService : IEstruturaIgrejaService
         estrutura.AlterarVinculos(dto.ComunidadeId, dto.TipoEstruturaId);
         estrutura.AlterarEndereco(dto.Bairro, dto.MunicipioId, dto.Rua);
         estrutura.AlterarNomeLider(dto.NomeLider);
+        estrutura.AlterarDadosRelatorio(
+            dto.NumeroEstimadoFieis,
+            dto.ResponsavelProvincial,
+            dto.ResponsavelMunicipal,
+            dto.ResponsavelLocal);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         return estrutura;

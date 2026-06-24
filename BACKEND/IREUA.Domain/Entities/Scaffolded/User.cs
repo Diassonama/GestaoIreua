@@ -63,6 +63,15 @@ public partial class User
 
     public void Desativar() => IsActive = false;
 
+    public void AlterarDados(string name, string email)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("O nome do utilizador e obrigatorio.", nameof(name));
+        if (string.IsNullOrWhiteSpace(email)) throw new ArgumentException("O email do utilizador e obrigatorio.", nameof(email));
+
+        Name = name.Trim();
+        Email = email.Trim().ToLowerInvariant();
+    }
+
     public void AlterarProfile(int profileId)
     {
         if (profileId <= 0)
@@ -71,6 +80,20 @@ public partial class User
         }
 
         ProfileId = profileId;
+    }
+
+    public void AlterarEscopo(int? comunidadeId, int? estruturaIgrejaId)
+    {
+        if (comunidadeId is <= 0) throw new ArgumentOutOfRangeException(nameof(comunidadeId));
+        if (estruturaIgrejaId is <= 0) throw new ArgumentOutOfRangeException(nameof(estruturaIgrejaId));
+
+        ComunidadeId = comunidadeId;
+        EstruturaIgrejaId = estruturaIgrejaId;
+    }
+
+    public void DefinirForcarMudarSenha(bool forcarMudarSenha)
+    {
+        ForcarMudarSenha = forcarMudarSenha;
     }
 
     public void DefinirPasswordHash(string passwordHash)

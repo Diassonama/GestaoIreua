@@ -23,6 +23,14 @@ public partial class EstruturasIgreja
 
     public string? NomeLider { get; private set; }
 
+    public int? NumeroEstimadoFieis { get; private set; }
+
+    public string? ResponsavelProvincial { get; private set; }
+
+    public string? ResponsavelMunicipal { get; private set; }
+
+    public string? ResponsavelLocal { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public DateTime DataCriacao { get; private set; }
@@ -51,7 +59,11 @@ public partial class EstruturasIgreja
         int municipioId,
         string? rua = null,
         string? nomeLider = null,
-        string? credencial = null)
+        string? credencial = null,
+        int? numeroEstimadoFieis = null,
+        string? responsavelProvincial = null,
+        string? responsavelMunicipal = null,
+        string? responsavelLocal = null)
     {
         if (comunidadeId <= 0)
         {
@@ -86,6 +98,10 @@ public partial class EstruturasIgreja
         Rua = string.IsNullOrWhiteSpace(rua) ? null : rua.Trim();
         NomeLider = string.IsNullOrWhiteSpace(nomeLider) ? null : nomeLider.Trim();
         Credencial = string.IsNullOrWhiteSpace(credencial) ? null : credencial.Trim();
+        NumeroEstimadoFieis = numeroEstimadoFieis;
+        ResponsavelProvincial = string.IsNullOrWhiteSpace(responsavelProvincial) ? null : responsavelProvincial.Trim();
+        ResponsavelMunicipal = string.IsNullOrWhiteSpace(responsavelMunicipal) ? null : responsavelMunicipal.Trim();
+        ResponsavelLocal = string.IsNullOrWhiteSpace(responsavelLocal) ? null : responsavelLocal.Trim();
         IsActive = true;
         DataCriacao = DateTime.UtcNow;
     }
@@ -136,6 +152,18 @@ public partial class EstruturasIgreja
     public void AlterarNomeLider(string? nomeLider)
     {
         NomeLider = string.IsNullOrWhiteSpace(nomeLider) ? null : nomeLider.Trim();
+    }
+
+    public void AlterarDadosRelatorio(
+        int? numeroEstimadoFieis,
+        string? responsavelProvincial,
+        string? responsavelMunicipal,
+        string? responsavelLocal)
+    {
+        NumeroEstimadoFieis = numeroEstimadoFieis;
+        ResponsavelProvincial = string.IsNullOrWhiteSpace(responsavelProvincial) ? null : responsavelProvincial.Trim();
+        ResponsavelMunicipal = string.IsNullOrWhiteSpace(responsavelMunicipal) ? null : responsavelMunicipal.Trim();
+        ResponsavelLocal = string.IsNullOrWhiteSpace(responsavelLocal) ? null : responsavelLocal.Trim();
     }
 
     public void Desativar()

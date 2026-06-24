@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { api, getApiError } from "../../api/axiosConfig";
 import { PageHeader } from "../../components/PageHeader/PageHeader";
 import type { CotaFinanceira, MovimentosResultado, ResumoCaixa } from "../../types/financeiro";
-import { dataLocal, hojeLocalISO, moeda } from "../../types/financeiro";
+import { dataLocal, hojeLocalISO, moeda, nomeMes } from "../../types/financeiro";
 
 const hoje = hojeLocalISO();
 
@@ -96,7 +96,7 @@ export function CaixaDashboard() {
           <Box sx={{ px: 2.5, py: 2 }}><Typography variant="h3">Dívidas prioritárias</Typography><Typography variant="body2" color="text.secondary">{resumo?.quantidadeCotasVencidas ?? 0} cota(s) vencida(s).</Typography></Box>
           <Box sx={{ px: 2, pb: 2, display: "grid", gap: 1 }}>
             {dividas.slice(0, 6).map((item) => <Box key={item.id} sx={{ py: 1.25, borderTop: 1, borderColor: "divider", display: "flex", justifyContent: "space-between", gap: 2 }}>
-              <Box sx={{ minWidth: 0 }}><Typography noWrap fontWeight={650}>{item.comunidadeNome}</Typography><Typography variant="caption" color="text.secondary">Cota {String(item.mes).padStart(2, "0")}/{item.ano}</Typography></Box>
+              <Box sx={{ minWidth: 0 }}><Typography noWrap fontWeight={650}>{item.comunidadeNome}</Typography><Typography variant="caption" color="text.secondary">Cota {nomeMes(item.mes)} de {item.ano}</Typography></Box>
               <Box sx={{ textAlign: "right" }}><Typography fontWeight={750} color="error.main">{moeda(item.saldoEmDivida)}</Typography><Chip size="small" label="Vencida" color="error" variant="outlined" /></Box>
             </Box>)}
             {!dividas.length && <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>Sem dívidas vencidas.</Typography>}

@@ -5,5 +5,9 @@ public sealed record CriarComunidadeDto(
     string Bairro,
     int MunicipioId,
     string? Rua,
-    string? NomeLider
+    string? NomeLider,
+    int? NumeroEstimadoFieis,
+    string? ResponsavelProvincial,
+    string? ResponsavelMunicipal,
+    string? ResponsavelLocal
 );

@@ -11,9 +11,6 @@ namespace IREUA.WebAPI.Controllers;
 [Authorize]
 public sealed class FinanceiroController : ControllerBase
 {
-    private const string PerfisFinanceiros = "Administrador,AdminGeral,Secretaria,SecretarioComunidade,LiderComunidade";
-    private const string PerfisAdministrativos = "Administrador,AdminGeral";
-
     private readonly IFinanceiroService _financeiroService;
     private readonly IFinanceiroConsultaService _consultaService;
 
@@ -26,7 +23,6 @@ public sealed class FinanceiroController : ControllerBase
     }
 
     [HttpPost("cotas/pagar")]
-    [Authorize(Roles = PerfisFinanceiros)]
     public async Task<IActionResult> PagarCota(
         [FromBody] EfetuarPagamentoCotaDto dto,
         CancellationToken cancellationToken)
@@ -246,7 +242,6 @@ public sealed class FinanceiroController : ControllerBase
     }
 
     [HttpGet("balancete/{ano:int}")]
-    [Authorize(Roles = PerfisAdministrativos)]
     public async Task<IActionResult> ObterBalancete(
         [FromRoute] int ano,
         CancellationToken cancellationToken)

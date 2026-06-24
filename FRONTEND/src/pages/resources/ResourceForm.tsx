@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Box, Button, Divider, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
-import { AddOutlined, ArrowBackOutlined, DeleteOutline, PhotoCameraOutlined, SaveOutlined } from "@mui/icons-material";
+import { Alert, Autocomplete, Box, Button, Divider, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
+import { AddOutlined, ArrowBackOutlined, CloudUploadOutlined, DeleteOutline, PhotoCameraOutlined, SaveOutlined } from "@mui/icons-material";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
@@ -26,7 +26,7 @@ const fieldSchema = (field: ResourceField) => {
     const number = z.coerce.number({ error: "Selecione uma opção válida." }).positive("Selecione uma opção válida.");
     return field.required
       ? number
-      : z.preprocess((value) => value === "" ? undefined : value, number.optional());
+      : z.preprocess((value) => value === "" || value === null ? undefined : value, number.optional());
   }
   const text = z.string();
   return field.required ? text.trim().min(1, `${field.label} é obrigatório.`) : text.optional();
@@ -69,12 +69,14 @@ export function ResourceForm() {
   const [contactosRemovidos, setContactosRemovidos] = useState<number[]>([]);
   const [fotoPessoa, setFotoPessoa] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState<string>("");
+  const [arquivoAnexo, setArquivoAnexo] = useState<File | null>(null);
+  const [loadedRecord, setLoadedRecord] = useState<ResourceRecord | null>(null);
   const formFields = useMemo(() => config?.fields.filter((field) => field.form !== false) ?? [], [config]);
   const schema = useMemo(
     () => z.object(Object.fromEntries(formFields.map((field) => [field.name, fieldSchema(field)]))),
     [formFields],
   );
-  const { control, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<ResourceRecord>({
+  const { control, clearErrors, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<ResourceRecord>({
     resolver: zodResolver(schema),
     defaultValues: Object.fromEntries(formFields.map((field) => [field.name, field.defaultValue ?? ""])),
   });
@@ -82,17 +84,27 @@ export function ResourceForm() {
   const comunidadeId = useWatch({ control, name: "comunidadeId" });
   const estruturaIgrejaId = useWatch({ control, name: "estruturaIgrejaId" });
   const pessoaId = useWatch({ control, name: "pessoaId" });
+  const tipoPessoaId = useWatch({ control, name: "tipoPessoaId" });
+  const formacaoAcademicaId = useWatch({ control, name: "formacaoAcademicaId" });
+  const formacaoReligiosaId = useWatch({ control, name: "formacaoReligiosaId" });
   const formularioComunidade = resourceKey === "comunidades";
   const formularioEstrutura = resourceKey === "estruturas";
+  const formularioPessoa = resourceKey === "pessoas";
   const formularioComContactos = formularioComunidade || formularioEstrutura;
+  const tipoPessoaSelecionado = relationOptions.tipoPessoaId?.find((option) => option.id === Number(tipoPessoaId));
+  const pessoaEhServo = formularioPessoa && (tipoPessoaSelecionado?.label ?? "").toLocaleUpperCase("pt").includes("SERVO");
+  const formacaoNaoInformada = (fieldName: "formacaoAcademicaId" | "formacaoReligiosaId", value: unknown) => {
+    const option = relationOptions[fieldName]?.find((item) => item.id === Number(value));
+    return !option || option.label.toLocaleUpperCase("pt") === "NÃO INFORMADO";
+  };
 
   useEffect(() => {
     if (!formularioComunidade) return;
 
     setLoadingLocalidades(true);
     Promise.all([
-      api.get<ProvinciaOption[]>("/Provincia"),
-      api.get<MunicipioOption[]>("/Municipio"),
+      api.get<ProvinciaOption[]>("/Provincia/selecionar"),
+      api.get<MunicipioOption[]>("/Municipio/selecionar"),
     ])
       .then(([provinciasResponse, municipiosResponse]) => {
         setProvincias(
@@ -172,7 +184,15 @@ export function ResourceForm() {
     if (!config || !id) return;
     resourceService.getById(config, id)
       .then((record) => {
-        reset(record);
+        setLoadedRecord(record);
+        const normalizedRecord = Object.fromEntries(
+          Object.entries(record).map(([key, value]) => {
+            const field = formFields.find((item) => item.name === key);
+            return [key, field?.type === "number" && !field.required && value === null ? "" : value];
+          }),
+        );
+
+        reset(normalizedRecord);
         if (resourceKey === "pessoas" && typeof record.fotoUrl === "string") {
           setFotoPreview(record.fotoUrl);
         }
@@ -187,8 +207,14 @@ export function ResourceForm() {
   const onSubmit = async (values: ResourceRecord) => {
     setError("");
     try {
-      if (resourceKey === "documentos" && !id) {
-        navigate("/documentos/pagamento", { state: { emissao: values } });
+      if (resourceKey === "documentos") {
+        navigate("/documentos/pagamento", {
+          state: {
+            emissao: id
+              ? { ...loadedRecord, ...values, id: Number(id) }
+              : values,
+          },
+        });
         return;
       }
 
@@ -200,7 +226,49 @@ export function ResourceForm() {
         return;
       }
 
-      const payload = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "fotoUpload"));
+      if (pessoaEhServo && (
+        formacaoNaoInformada("formacaoAcademicaId", formacaoAcademicaId)
+        || formacaoNaoInformada("formacaoReligiosaId", formacaoReligiosaId)
+      )) {
+        setError("Para Servo, informe a formação académica e a formação religiosa.");
+        return;
+      }
+
+      let arquivoUrl = typeof values.arquivoUrl === "string" ? values.arquivoUrl : "";
+      if (resourceKey === "anexos-ministro") {
+        if (!arquivoAnexo && !arquivoUrl) {
+          setError("Selecione o documento para anexar.");
+          return;
+        }
+
+        if (arquivoAnexo) {
+          const formData = new FormData();
+          formData.append("arquivo", arquivoAnexo);
+          const uploadResponse = await api.post<{ arquivoUrl: string }>("/AnexosMinistro/upload", formData, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          arquivoUrl = uploadResponse.data.arquivoUrl;
+        }
+      }
+
+      const payload = Object.fromEntries(
+        Object.entries(values)
+          .filter(([key]) => {
+            const field = formFields.find((item) => item.name === key);
+            return field?.type !== "file";
+          })
+          .map(([key, value]) => {
+            const field = formFields.find((item) => item.name === key);
+            if (field?.type === "number" && !field.required && (value === "" || value === undefined)) {
+              return [key, null];
+            }
+
+            return [key, value];
+          }),
+      );
+      if (resourceKey === "anexos-ministro") {
+        payload.arquivoUrl = arquivoUrl;
+      }
 
       const resultado = id
         ? await resourceService.update(config, id, payload)
@@ -264,6 +332,8 @@ export function ResourceForm() {
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2.5 }}>
             {formFields.map((field) => field.type === "file" ? (
               <Box key={field.name} sx={{ gridColumn: { xs: "auto", md: "1 / -1" }, display: "flex", alignItems: "center", gap: 2, p: 2, border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.default" }}>
+                {field.name === "fotoUpload" ? (
+                  <>
                 <Box sx={{ width: 86, height: 86, borderRadius: 1, bgcolor: "white", border: 1, borderColor: "divider", overflow: "hidden", display: "grid", placeItems: "center" }}>
                   {fotoPreview ? <Box component="img" src={fotoPreview} alt="Foto da pessoa" sx={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <PhotoCameraOutlined color="action" />}
                 </Box>
@@ -284,6 +354,34 @@ export function ResourceForm() {
                     />
                   </Button>
                 </Box>
+                  </>
+                ) : (
+                  <>
+                    <Box sx={{ width: 86, height: 86, borderRadius: 1, bgcolor: "white", border: 1, borderColor: "divider", display: "grid", placeItems: "center" }}>
+                      <CloudUploadOutlined color="action" />
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="h3">{field.label}</Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                        PDF, Word, JPG, PNG ou WEBP até 10 MB.
+                      </Typography>
+                      {arquivoAnexo && (
+                        <Typography variant="body2" fontWeight={700} sx={{ mb: 1 }}>
+                          {arquivoAnexo.name}
+                        </Typography>
+                      )}
+                      <Button component="label" variant="outlined" startIcon={<CloudUploadOutlined />}>
+                        Selecionar documento
+                        <input
+                          hidden
+                          type="file"
+                          accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp"
+                          onChange={(event) => setArquivoAnexo(event.target.files?.[0] ?? null)}
+                        />
+                      </Button>
+                    </Box>
+                  </>
+                )}
               </Box>
             ) : field.name === "municipioId" && formularioComunidade ? (
               <Box key="localidade-comunidade" sx={{ display: "contents" }}>
@@ -320,7 +418,11 @@ export function ResourceForm() {
                       {...input}
                       select
                       value={input.value ?? ""}
-                      onChange={(event) => input.onChange(Number(event.target.value))}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        setValue("municipioId", value, { shouldDirty: true, shouldValidate: true });
+                        if (value > 0) clearErrors("municipioId");
+                      }}
                       label="Município"
                       required
                       disabled={!provinciaId || loadingLocalidades}
@@ -374,22 +476,53 @@ export function ResourceForm() {
                   const options = (relationOptions[field.name] ?? []).filter((option) =>
                     !filterByComunidade || !comunidadeId || option.parentId === Number(comunidadeId)
                   );
+                  const required = field.required
+                    || (pessoaEhServo && (field.name === "formacaoAcademicaId" || field.name === "formacaoReligiosaId"));
+
+                  if (resourceKey === "anexos-ministro" && field.name === "pessoaId") {
+                    const selectedOption = options.find((option) => option.id === Number(input.value)) ?? null;
+
+                    return (
+                      <Autocomplete
+                        options={options}
+                        value={selectedOption}
+                        onChange={(_, option) => input.onChange(option?.id ?? "")}
+                        getOptionLabel={(option) => option.label}
+                        isOptionEqualToValue={(option, value) => option.id === value.id}
+                        loading={loadingRelations}
+                        noOptionsText="Nenhuma pessoa encontrada"
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            label={field.label}
+                            required={required}
+                            error={Boolean(errors[field.name])}
+                            helperText={errors[field.name]?.message as string | undefined}
+                            fullWidth
+                          />
+                        )}
+                      />
+                    );
+                  }
 
                   return (
                     <TextField
                       {...input}
                       select
                       value={input.value ?? ""}
-                      onChange={(event) => input.onChange(event.target.value === "" ? "" : Number(event.target.value))}
+                      onChange={(event) => input.onChange(event.target.value === "" ? null : Number(event.target.value))}
                       label={field.label}
-                      required={field.required}
+                      required={required}
                       disabled={loadingRelations || (filterByComunidade && !comunidadeId)}
                       error={Boolean(errors[field.name])}
                       helperText={errors[field.name]?.message as string | undefined
+                        ?? (pessoaEhServo && (field.name === "formacaoAcademicaId" || field.name === "formacaoReligiosaId")
+                          ? "Obrigatório para Servo."
+                          : undefined)
                         ?? (filterByComunidade && !comunidadeId ? "Selecione primeiro a comunidade." : undefined)}
                       fullWidth
                     >
-                      {!field.required && <MenuItem value="">Nenhuma</MenuItem>}
+                      {!required && <MenuItem value="">Nenhuma</MenuItem>}
                       {options.map((option) => (
                         <MenuItem key={option.id} value={option.id}>{option.label}</MenuItem>
                       ))}

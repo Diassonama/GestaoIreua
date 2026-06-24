@@ -2,6 +2,7 @@ using IREUA.Application.Abstractions.Services;
 using IREUA.Application.Common.DTOs;
 using IREUA.Domain.Entities.Scaffolded;
 using IREUA.Infrastructure.Persistence.Legacy;
+using IREUA.WebAPI.Security;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,31 +30,75 @@ public sealed class DocumentosEmitidoController : LegacyCrudController<Documento
         _dbContext = dbContext;
     }
 
+    [HttpGet]
+    public override async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+    {
+        return Ok(await ObterDocumentosListaAsync(cancellationToken));
+    }
+
     [HttpGet("listar")]
     public async Task<IActionResult> Listar(CancellationToken cancellationToken)
     {
-        var documentos = await _dbContext.DocumentosEmitidos
+        return Ok(await ObterDocumentosListaAsync(cancellationToken));
+    }
+
+    [HttpGet("{id}")]
+    public override async Task<IActionResult> GetById([FromRoute] string id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(id, out var documentoId))
+        {
+            return BadRequest(new { mensagem = "Identificador inválido." });
+        }
+
+        var scope = User.GetTenantScope();
+        var documento = await _dbContext.DocumentosEmitidos
             .AsNoTracking()
-            .OrderByDescending(documento => documento.DataEmissao)
-            .Select(documento => new DocumentoEmitidoListaDto(
+            .Where(documento =>
+                documento.Id == documentoId
+                && (!scope.ComunidadeId.HasValue || documento.ComunidadeId == scope.ComunidadeId.Value)
+                && (!scope.EstruturaIgrejaId.HasValue || documento.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value))
+            .Select(documento => new DocumentoEmitidoDetalheDto(
                 documento.Id,
+                documento.Serie.TemplateId,
+                documento.SerieId,
                 documento.NumeroDocumento,
+                documento.PessoaId,
                 documento.Pessoa.Nome,
+                documento.ComunidadeId,
                 documento.Comunidade.Nome,
+                documento.EstruturaIgrejaId,
                 documento.EstruturaIgreja != null ? documento.EstruturaIgreja.Nome : null,
+                documento.Bairro,
+                documento.Rua,
+                documento.ValidadeMeses,
                 documento.DataEmissao,
+                documento.DataInicio,
                 documento.DataFim,
+                documento.AssinantePrincipalId,
+                documento.AssinanteAuxiliarId,
                 documento.CodigoValidacao,
                 documento.TransacoesFinanceiras.Any()))
-            .ToListAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
 
-        return Ok(documentos);
+        return documento is null ? NotFound() : Ok(documento);
     }
 
     [NonAction]
     public override Task<IActionResult> Create([FromBody] DocumentosEmitido entity, CancellationToken cancellationToken)
     {
         throw new NotSupportedException("Use o endpoint emitir com DTO.");
+    }
+
+    [NonAction]
+    public override Task<IActionResult> Update([FromBody] DocumentosEmitido entity, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("Documentos emitidos não usam atualização genérica.");
+    }
+
+    [HttpPut]
+    public IActionResult Atualizar([FromBody] EmitirDocumentoDto dto)
+    {
+        return BadRequest(new { mensagem = "Documento emitido não deve ser atualizado diretamente. Continue para o pagamento ou emita um novo documento." });
     }
 
 
@@ -67,6 +112,7 @@ public sealed class DocumentosEmitidoController : LegacyCrudController<Documento
                 ?? User.FindFirst("Role")?.Value;
 
             var userComunidadeClaim = User.FindFirst("ComunidadeId")?.Value;
+            var scope = User.GetTenantScope();
 
             if (string.Equals(userRole, SecretarioComunidadeRole, StringComparison.OrdinalIgnoreCase))
             {
@@ -76,6 +122,16 @@ public sealed class DocumentosEmitidoController : LegacyCrudController<Documento
                 }
 
                 dto = dto with { ComunidadeId = comunidadeIdUtilizador };
+            }
+
+            if (scope.ComunidadeId.HasValue && dto.ComunidadeId != scope.ComunidadeId.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { mensagem = "Não tem permissão para emitir documentos de outra comunidade." });
+            }
+
+            if (scope.EstruturaIgrejaId.HasValue && dto.EstruturaIgrejaId != scope.EstruturaIgrejaId.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { mensagem = "Não tem permissão para emitir documentos de outra estrutura." });
             }
 
             var resultado = await _documentoService.EmitirDocumentoAsync(dto, cancellationToken);
@@ -202,8 +258,58 @@ public sealed class DocumentosEmitidoController : LegacyCrudController<Documento
 
     private Task<bool> DocumentoPagoAsync(int documentoId, CancellationToken cancellationToken)
     {
+        var scope = User.GetTenantScope();
         return _dbContext.TransacoesFinanceiras
             .AsNoTracking()
-            .AnyAsync(item => item.DocumentoEmitidoId == documentoId, cancellationToken);
+            .AnyAsync(item =>
+                item.DocumentoEmitidoId == documentoId
+                && (!scope.ComunidadeId.HasValue || item.DocumentoEmitido!.ComunidadeId == scope.ComunidadeId.Value)
+                && (!scope.EstruturaIgrejaId.HasValue || item.DocumentoEmitido!.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value),
+                cancellationToken);
     }
+
+    private Task<List<DocumentoEmitidoListaDto>> ObterDocumentosListaAsync(CancellationToken cancellationToken)
+    {
+        var scope = User.GetTenantScope();
+        return _dbContext.DocumentosEmitidos
+            .AsNoTracking()
+            .Where(documento =>
+                (!scope.ComunidadeId.HasValue || documento.ComunidadeId == scope.ComunidadeId.Value)
+                && (!scope.EstruturaIgrejaId.HasValue || documento.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value))
+            .OrderByDescending(documento => documento.DataEmissao)
+            .Select(documento => new DocumentoEmitidoListaDto(
+                documento.Id,
+                documento.NumeroDocumento,
+                documento.Serie.Template.Nome,
+                documento.Pessoa.Nome,
+                documento.Comunidade.Nome,
+                documento.EstruturaIgreja != null ? documento.EstruturaIgreja.Nome : null,
+                documento.DataEmissao,
+                documento.DataFim,
+                documento.CodigoValidacao,
+                documento.TransacoesFinanceiras.Any()))
+            .ToListAsync(cancellationToken);
+    }
+
+    public sealed record DocumentoEmitidoDetalheDto(
+        int Id,
+        int TemplateId,
+        int SerieId,
+        string NumeroDocumento,
+        int PessoaId,
+        string PessoaNome,
+        int ComunidadeId,
+        string ComunidadeNome,
+        int? EstruturaIgrejaId,
+        string? EstruturaNome,
+        string Bairro,
+        string? Rua,
+        int ValidadeMeses,
+        DateTime DataEmissao,
+        DateTime DataInicio,
+        DateTime DataFim,
+        int AssinantePrincipalId,
+        int? AssinanteAuxiliarId,
+        Guid CodigoValidacao,
+        bool Pago);
 }

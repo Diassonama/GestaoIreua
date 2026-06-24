@@ -24,6 +24,14 @@ public partial class Comunidade
 
     public string? NomeLider { get; private set; }
 
+    public int? NumeroEstimadoFieis { get; private set; }
+
+    public string? ResponsavelProvincial { get; private set; }
+
+    public string? ResponsavelMunicipal { get; private set; }
+
+    public string? ResponsavelLocal { get; private set; }
+
     public virtual ICollection<AgendaEvento> AgendaEventos { get; private set; } = new List<AgendaEvento>();
 
     public virtual ICollection<Contacto> Contactos { get; private set; } = new List<Contacto>();
@@ -55,7 +63,16 @@ public partial class Comunidade
     {
     }
 
-    public Comunidade(string nome, string bairro, int municipioId, string? rua = null, string? nomeLider = null)
+    public Comunidade(
+        string nome,
+        string bairro,
+        int municipioId,
+        string? rua = null,
+        string? nomeLider = null,
+        int? numeroEstimadoFieis = null,
+        string? responsavelProvincial = null,
+        string? responsavelMunicipal = null,
+        string? responsavelLocal = null)
     {
         if (string.IsNullOrWhiteSpace(nome))
         {
@@ -77,6 +94,10 @@ public partial class Comunidade
         MunicipioId = municipioId;
         Rua = string.IsNullOrWhiteSpace(rua) ? null : rua.Trim();
         NomeLider = string.IsNullOrWhiteSpace(nomeLider) ? null : nomeLider.Trim();
+        NumeroEstimadoFieis = numeroEstimadoFieis;
+        ResponsavelProvincial = string.IsNullOrWhiteSpace(responsavelProvincial) ? null : responsavelProvincial.Trim();
+        ResponsavelMunicipal = string.IsNullOrWhiteSpace(responsavelMunicipal) ? null : responsavelMunicipal.Trim();
+        ResponsavelLocal = string.IsNullOrWhiteSpace(responsavelLocal) ? null : responsavelLocal.Trim();
         IsActivo = true;
         DataCriacao = DateTime.UtcNow;
     }
@@ -111,6 +132,18 @@ public partial class Comunidade
     public void AlterarNomeLider(string? nomeLider)
     {
         NomeLider = string.IsNullOrWhiteSpace(nomeLider) ? null : nomeLider.Trim();
+    }
+
+    public void AlterarDadosRelatorio(
+        int? numeroEstimadoFieis,
+        string? responsavelProvincial,
+        string? responsavelMunicipal,
+        string? responsavelLocal)
+    {
+        NumeroEstimadoFieis = numeroEstimadoFieis;
+        ResponsavelProvincial = string.IsNullOrWhiteSpace(responsavelProvincial) ? null : responsavelProvincial.Trim();
+        ResponsavelMunicipal = string.IsNullOrWhiteSpace(responsavelMunicipal) ? null : responsavelMunicipal.Trim();
+        ResponsavelLocal = string.IsNullOrWhiteSpace(responsavelLocal) ? null : responsavelLocal.Trim();
     }
 
     public void DefinirCodigo(string codigo)

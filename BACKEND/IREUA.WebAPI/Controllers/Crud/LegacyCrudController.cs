@@ -16,14 +16,14 @@ public abstract class LegacyCrudController<TEntity> : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+    public virtual async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new GetAllQuery<TEntity>(), cancellationToken);
         return Ok(result);
     }
 
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById([FromRoute] string id, CancellationToken cancellationToken)
+    public virtual async Task<IActionResult> GetById([FromRoute] string id, CancellationToken cancellationToken)
     {
         var key = ConvertKey(id);
         var result = await _mediator.Send(new GetByIdQuery<TEntity>(key), cancellationToken);

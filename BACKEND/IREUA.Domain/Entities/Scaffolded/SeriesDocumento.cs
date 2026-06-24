@@ -92,6 +92,17 @@ public partial class SeriesDocumento
         DataUltimoDoc = DateTime.UtcNow;
     }
 
+    public void Reiniciar(int numerador = 0)
+    {
+        if (numerador < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(numerador));
+        }
+
+        Numerador = numerador;
+        DataUltimoDoc = null;
+    }
+
     public void Ativar() => Ativa = true;
 
     public void Desativar() => Ativa = false;

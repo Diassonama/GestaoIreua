@@ -59,4 +59,14 @@ public partial class SeriesFinanceira
     {
         UltimoNumero++;
     }
+
+    public void Reiniciar(int ultimoNumero = 0)
+    {
+        if (ultimoNumero < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ultimoNumero));
+        }
+
+        UltimoNumero = ultimoNumero;
+    }
 }

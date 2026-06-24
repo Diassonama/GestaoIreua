@@ -9,7 +9,11 @@ public sealed record CriarPessoaMinistroDto(
     string NumeroDocumento,
     DateOnly? DataNascimento,
     int GeneroId,
-    int EstadoCivilId
+    int EstadoCivilId,
+    string? FormacaoAcademica,
+    string? FormacaoReligiosa,
+    int? FormacaoAcademicaId,
+    int? FormacaoReligiosaId
    /*  string? LocalNomeacao,
     DateOnly DataNomeacao,
     string? Oficiante,

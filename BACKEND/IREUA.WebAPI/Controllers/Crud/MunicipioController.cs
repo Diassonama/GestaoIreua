@@ -26,6 +26,24 @@ public sealed class MunicipioController : LegacyCrudController<Municipio>
         throw new NotSupportedException("Use o endpoint cadastrar com DTO.");
     }
 
+    [HttpGet]
+    public override async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+    {
+        var municipios = await _dbContext.Municipios
+            .AsNoTracking()
+            .Where(item => item.Id > 0)
+            .OrderBy(item => item.Municipio1)
+            .Select(item => new MunicipioListaDto(
+                item.Id,
+                item.ProvinciaId,
+                item.Provincia.Provincia1,
+                item.Municipio1,
+                item.Status))
+            .ToListAsync(cancellationToken);
+
+        return Ok(municipios);
+    }
+
     [HttpGet("selecionar")]
     public async Task<IActionResult> Selecionar(CancellationToken cancellationToken)
     {
@@ -44,7 +62,10 @@ public sealed class MunicipioController : LegacyCrudController<Municipio>
     {
         try
         {
-            var entity = new Municipio(dto.ProvinciaId, dto.Nome);
+            var nextId = await _dbContext.Municipios
+                .AsNoTracking()
+                .MaxAsync(item => (int?)item.Id, cancellationToken) ?? 0;
+            var entity = new Municipio(nextId + 1, dto.ProvinciaId, dto.Nome);
             var created = await _mediator.Send(new CreateCommand<Municipio>(entity), cancellationToken);
             return Ok(created);
         }
@@ -55,4 +76,5 @@ public sealed class MunicipioController : LegacyCrudController<Municipio>
     }
 }
 
+public sealed record MunicipioListaDto(int Id, int ProvinciaId, string? ProvinciaNome, string? Municipio1, int? Status);
 public sealed record MunicipioSelecaoDto(int Id, int ProvinciaId, string? Municipio1);

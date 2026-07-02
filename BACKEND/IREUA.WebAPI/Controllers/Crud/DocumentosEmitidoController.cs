@@ -101,6 +101,74 @@ public sealed class DocumentosEmitidoController : LegacyCrudController<Documento
         return BadRequest(new { mensagem = "Documento emitido não deve ser atualizado diretamente. Continue para o pagamento ou emita um novo documento." });
     }
 
+    [HttpPut("atualizar/{id:int}")]
+    public async Task<IActionResult> AtualizarPendente(
+        [FromRoute] int id,
+        [FromBody] EmitirDocumentoDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var scope = User.GetTenantScope();
+            var documento = await _dbContext.DocumentosEmitidos
+                .Include(item => item.Serie)
+                    .ThenInclude(item => item.Template)
+                .Include(item => item.TransacoesFinanceiras)
+                .Where(item =>
+                    item.Id == id
+                    && (!scope.ComunidadeId.HasValue || item.ComunidadeId == scope.ComunidadeId.Value)
+                    && (!scope.EstruturaIgrejaId.HasValue || item.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value))
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (documento is null)
+            {
+                return NotFound(new { mensagem = "Documento não encontrado." });
+            }
+
+            if (documento.TransacoesFinanceiras.Any())
+            {
+                return BadRequest(new { mensagem = "Documento pago não pode ser editado." });
+            }
+
+            if (scope.ComunidadeId.HasValue && dto.ComunidadeId != scope.ComunidadeId.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { mensagem = "Não tem permissão para alterar documentos de outra comunidade." });
+            }
+
+            if (scope.EstruturaIgrejaId.HasValue && dto.EstruturaIgrejaId != scope.EstruturaIgrejaId.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { mensagem = "Não tem permissão para alterar documentos de outra estrutura." });
+            }
+
+            if (dto.TemplateId != documento.Serie.TemplateId)
+            {
+                return BadRequest(new { mensagem = "O tipo de documento não pode ser alterado depois da emissão." });
+            }
+
+            var dataFim = documento.DataInicio.AddMonths(dto.ValidadeMeses);
+            documento.AtualizarPendente(
+                dto.PessoaId,
+                dto.ComunidadeId,
+                dto.EstruturaIgrejaId,
+                documento.Serie.Template.CabecalhoTemplate,
+                documento.Serie.Template.ClausulaGarantiaTemplate,
+                documento.Serie.Template.ClausulaEncerramentoTemplate,
+                dto.Bairro,
+                dto.Rua,
+                dto.ValidadeMeses,
+                dto.AssinantePrincipalId,
+                dto.AssinanteAuxiliarId,
+                dataFim);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { mensagem = ex.Message });
+        }
+    }
+
 
     [HttpPost("emitir")]
   //  [Authorize(Roles = AdminGeralRole + "," + SecretarioComunidadeRole)]

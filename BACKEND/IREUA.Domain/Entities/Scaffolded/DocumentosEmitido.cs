@@ -154,4 +154,72 @@ public partial class DocumentosEmitido
         DataInicio = dataInicio;
         DataFim = dataFim;
     }
+
+    public void AtualizarPendente(
+        int pessoaId,
+        int comunidadeId,
+        int? estruturaIgrejaId,
+        string cabecalhoAplicado,
+        string clausulaGarantiaAplicada,
+        string clausulaEncerramentoAplicada,
+        string bairro,
+        string? rua,
+        int validadeMeses,
+        int assinantePrincipalId,
+        int? assinanteAuxiliarId,
+        DateTime dataFim)
+    {
+        if (pessoaId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pessoaId));
+        }
+
+        if (comunidadeId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(comunidadeId));
+        }
+
+        if (string.IsNullOrWhiteSpace(cabecalhoAplicado))
+        {
+            throw new ArgumentException("O cabecalho aplicado e obrigatorio.", nameof(cabecalhoAplicado));
+        }
+
+        if (string.IsNullOrWhiteSpace(clausulaGarantiaAplicada))
+        {
+            throw new ArgumentException("A clausula de garantia aplicada e obrigatoria.", nameof(clausulaGarantiaAplicada));
+        }
+
+        if (string.IsNullOrWhiteSpace(clausulaEncerramentoAplicada))
+        {
+            throw new ArgumentException("A clausula de encerramento aplicada e obrigatoria.", nameof(clausulaEncerramentoAplicada));
+        }
+
+        if (string.IsNullOrWhiteSpace(bairro))
+        {
+            throw new ArgumentException("O bairro e obrigatorio.", nameof(bairro));
+        }
+
+        if (validadeMeses <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(validadeMeses));
+        }
+
+        if (assinantePrincipalId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(assinantePrincipalId));
+        }
+
+        PessoaId = pessoaId;
+        ComunidadeId = comunidadeId;
+        EstruturaIgrejaId = estruturaIgrejaId;
+        CabecalhoAplicado = cabecalhoAplicado.Trim();
+        ClausulaGarantiaAplicada = clausulaGarantiaAplicada.Trim();
+        ClausulaEncerramentoAplicada = clausulaEncerramentoAplicada.Trim();
+        Bairro = bairro.Trim();
+        Rua = string.IsNullOrWhiteSpace(rua) ? null : rua.Trim();
+        ValidadeMeses = validadeMeses;
+        AssinantePrincipalId = assinantePrincipalId;
+        AssinanteAuxiliarId = assinanteAuxiliarId;
+        DataFim = dataFim;
+    }
 }

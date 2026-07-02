@@ -57,6 +57,10 @@ public sealed class EstruturaIgrejaService : IEstruturaIgrejaService
                     dto.Rua,
                     dto.NomeLider,
                     numeroEstimadoFieis: dto.NumeroEstimadoFieis,
+                    numeroHomens: dto.NumeroHomens,
+                    numeroMulheres: dto.NumeroMulheres,
+                    numeroJovens: dto.NumeroJovens,
+                    numeroCriancas: dto.NumeroCriancas,
                     responsavelProvincial: dto.ResponsavelProvincial,
                     responsavelMunicipal: dto.ResponsavelMunicipal,
                     responsavelLocal: dto.ResponsavelLocal
@@ -96,6 +100,10 @@ public sealed class EstruturaIgrejaService : IEstruturaIgrejaService
         estrutura.AlterarNomeLider(dto.NomeLider);
         estrutura.AlterarDadosRelatorio(
             dto.NumeroEstimadoFieis,
+            dto.NumeroHomens,
+            dto.NumeroMulheres,
+            dto.NumeroJovens,
+            dto.NumeroCriancas,
             dto.ResponsavelProvincial,
             dto.ResponsavelMunicipal,
             dto.ResponsavelLocal);

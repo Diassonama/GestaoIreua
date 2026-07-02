@@ -53,6 +53,10 @@ public sealed class ComunidadeService : IComunidadeService
                     dto.Rua,
                     dto.NomeLider,
                     dto.NumeroEstimadoFieis,
+                    dto.NumeroHomens,
+                    dto.NumeroMulheres,
+                    dto.NumeroJovens,
+                    dto.NumeroCriancas,
                     dto.ResponsavelProvincial,
                     dto.ResponsavelMunicipal,
                     dto.ResponsavelLocal);
@@ -96,6 +100,10 @@ public sealed class ComunidadeService : IComunidadeService
         comunidade.AlterarNomeLider(dto.NomeLider);
         comunidade.AlterarDadosRelatorio(
             dto.NumeroEstimadoFieis,
+            dto.NumeroHomens,
+            dto.NumeroMulheres,
+            dto.NumeroJovens,
+            dto.NumeroCriancas,
             dto.ResponsavelProvincial,
             dto.ResponsavelMunicipal,
             dto.ResponsavelLocal);

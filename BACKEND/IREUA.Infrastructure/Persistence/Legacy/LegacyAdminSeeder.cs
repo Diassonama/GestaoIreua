@@ -68,12 +68,21 @@ public sealed class LegacyAdminSeeder
         }
         else
         {
-            var utilizadoresMenu = menus.FirstOrDefault(menu => menu.Route == "/utilizadores");
-            if (utilizadoresMenu is not null && profile.Menus.All(menu => menu.Id != utilizadoresMenu.Id))
+            var novosMenus = menus
+                .Where(menu => profile.Menus.All(profileMenu => profileMenu.Id != menu.Id))
+                .ToList();
+
+            if (novosMenus.Count > 0)
             {
-                profile.Menus.Add(utilizadoresMenu);
+                foreach (var menu in novosMenus)
+                {
+                    profile.Menus.Add(menu);
+                }
+
                 await _dbContext.SaveChangesAsync(cancellationToken);
-                _logger.LogInformation("Acesso ao menu Utilizadores concedido ao perfil administrador.");
+                _logger.LogInformation(
+                    "Acesso a {MenuCount} novos menus concedido ao perfil administrador.",
+                    novosMenus.Count);
             }
         }
 
@@ -125,8 +134,49 @@ public sealed class LegacyAdminSeeder
             IF COL_LENGTH('dbo.Pessoas', 'FormacaoReligiosa') IS NULL
                 ALTER TABLE dbo.Pessoas ADD FormacaoReligiosa VARCHAR(150) NULL;
 
+            IF COL_LENGTH('dbo.Pessoas', 'Nacionalidade') IS NULL
+                ALTER TABLE dbo.Pessoas ADD Nacionalidade VARCHAR(100) NULL;
+
+            IF COL_LENGTH('dbo.Pessoas', 'AnoInicioMinisterio') IS NULL
+                ALTER TABLE dbo.Pessoas ADD AnoInicioMinisterio INT NULL;
+
+            IF COL_LENGTH('dbo.Pessoas', 'Naturalidade') IS NOT NULL
+                ALTER TABLE dbo.Pessoas DROP COLUMN Naturalidade;
+
+            IF COL_LENGTH('dbo.Pessoas', 'PaisId') IS NULL
+                ALTER TABLE dbo.Pessoas ADD PaisId INT NULL;
+
+            IF OBJECT_ID('dbo.Pais', 'U') IS NOT NULL
+            BEGIN
+                EXEC('UPDATE p
+                    SET PaisId = pais.IdPais
+                    FROM dbo.Pessoas p
+                    INNER JOIN dbo.Pais pais
+                        ON UPPER(LTRIM(RTRIM(p.Nacionalidade))) = UPPER(LTRIM(RTRIM(pais.Nacionalidade)))
+                    WHERE p.PaisId IS NULL
+                        AND p.Nacionalidade IS NOT NULL');
+
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Pessoas_PaisId' AND object_id = OBJECT_ID('dbo.Pessoas'))
+                    EXEC('CREATE INDEX IX_Pessoas_PaisId ON dbo.Pessoas(PaisId)');
+
+                IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Pessoas_Pais')
+                    EXEC('ALTER TABLE dbo.Pessoas WITH CHECK ADD CONSTRAINT FK_Pessoas_Pais FOREIGN KEY(PaisId) REFERENCES dbo.Pais(IdPais)');
+            END;
+
             IF COL_LENGTH('dbo.Comunidades', 'NumeroEstimadoFieis') IS NULL
                 ALTER TABLE dbo.Comunidades ADD NumeroEstimadoFieis INT NULL;
+
+            IF COL_LENGTH('dbo.Comunidades', 'NumeroHomens') IS NULL
+                ALTER TABLE dbo.Comunidades ADD NumeroHomens INT NULL;
+
+            IF COL_LENGTH('dbo.Comunidades', 'NumeroMulheres') IS NULL
+                ALTER TABLE dbo.Comunidades ADD NumeroMulheres INT NULL;
+
+            IF COL_LENGTH('dbo.Comunidades', 'NumeroJovens') IS NULL
+                ALTER TABLE dbo.Comunidades ADD NumeroJovens INT NULL;
+
+            IF COL_LENGTH('dbo.Comunidades', 'NumeroCriancas') IS NULL
+                ALTER TABLE dbo.Comunidades ADD NumeroCriancas INT NULL;
 
             IF COL_LENGTH('dbo.Comunidades', 'ResponsavelProvincial') IS NULL
                 ALTER TABLE dbo.Comunidades ADD ResponsavelProvincial VARCHAR(150) NULL;
@@ -139,6 +189,18 @@ public sealed class LegacyAdminSeeder
 
             IF COL_LENGTH('dbo.EstruturasIgreja', 'NumeroEstimadoFieis') IS NULL
                 ALTER TABLE dbo.EstruturasIgreja ADD NumeroEstimadoFieis INT NULL;
+
+            IF COL_LENGTH('dbo.EstruturasIgreja', 'NumeroHomens') IS NULL
+                ALTER TABLE dbo.EstruturasIgreja ADD NumeroHomens INT NULL;
+
+            IF COL_LENGTH('dbo.EstruturasIgreja', 'NumeroMulheres') IS NULL
+                ALTER TABLE dbo.EstruturasIgreja ADD NumeroMulheres INT NULL;
+
+            IF COL_LENGTH('dbo.EstruturasIgreja', 'NumeroJovens') IS NULL
+                ALTER TABLE dbo.EstruturasIgreja ADD NumeroJovens INT NULL;
+
+            IF COL_LENGTH('dbo.EstruturasIgreja', 'NumeroCriancas') IS NULL
+                ALTER TABLE dbo.EstruturasIgreja ADD NumeroCriancas INT NULL;
 
             IF COL_LENGTH('dbo.EstruturasIgreja', 'ResponsavelProvincial') IS NULL
                 ALTER TABLE dbo.EstruturasIgreja ADD ResponsavelProvincial VARCHAR(150) NULL;
@@ -243,19 +305,21 @@ public sealed class LegacyAdminSeeder
             new MenuSeed("Gêneros", "/generos", "WcOutlined", 14),
             new MenuSeed("Estados civis", "/estados-civis", "HomeWorkOutlined", 15),
             new MenuSeed("Endereços", "/enderecos", "LocationOnOutlined", 16),
-            new MenuSeed("Contactos", "/contactos", "PhoneOutlined", 17),
-            new MenuSeed("Visitantes", "/visitantes", "RecentActorsOutlined", 18),
-            new MenuSeed("Anexos", "/anexos-ministro", "AttachFileOutlined", 19),
-            new MenuSeed("Tipos de anexos", "/tipos-documentos-anexo", "DescriptionOutlined", 20),
-            new MenuSeed("Auditoria", "/logs-auditoria", "HistoryOutlined", 21),
-            new MenuSeed("Templates", "/templates-documento", "TextSnippetOutlined", 22),
-            new MenuSeed("Preços de documentos", "/precos-documento", "PriceChangeOutlined", 23),
-            new MenuSeed("Menus", "/menus", "MenuOutlined", 24),
-            new MenuSeed("Perfis", "/perfis", "AdminPanelSettingsOutlined", 25),
-            new MenuSeed("Utilizadores", "/utilizadores", "ManageAccountsOutlined", 26),
-            new MenuSeed("Permissões", "/permissoes", "SecurityOutlined", 27),
-            new MenuSeed("Relatórios", "/relatorios", "BarChartOutlined", 28),
-            new MenuSeed("Configurações", "/configuracoes", "SettingsOutlined", 29),
+            new MenuSeed("Municípios", "/municipios", "LocationCityOutlined", 17),
+            new MenuSeed("Contactos", "/contactos", "PhoneOutlined", 18),
+            new MenuSeed("Visitantes", "/visitantes", "RecentActorsOutlined", 19),
+            new MenuSeed("Anexos", "/anexos-ministro", "AttachFileOutlined", 20),
+            new MenuSeed("Tipos de anexos", "/tipos-documentos-anexo", "DescriptionOutlined", 21),
+            new MenuSeed("Auditoria", "/logs-auditoria", "HistoryOutlined", 22),
+            new MenuSeed("Templates", "/templates-documento", "TextSnippetOutlined", 23),
+            new MenuSeed("Preços de documentos", "/precos-documento", "PriceChangeOutlined", 24),
+            new MenuSeed("Menus", "/menus", "MenuOutlined", 25),
+            new MenuSeed("Perfis", "/perfis", "AdminPanelSettingsOutlined", 26),
+            new MenuSeed("Utilizadores", "/utilizadores", "ManageAccountsOutlined", 27),
+            new MenuSeed("Permissões", "/permissoes", "SecurityOutlined", 28),
+            new MenuSeed("Relatórios", "/relatorios", "BarChartOutlined", 29),
+            new MenuSeed("Mapas INAR", "/mapas-inar", "MapOutlined", 30),
+            new MenuSeed("Configurações", "/configuracoes", "SettingsOutlined", 31),
         };
 
         var menus = new List<Menu>();
@@ -302,6 +366,12 @@ public sealed class LegacyAdminSeeder
                 "Este certificado é emitido para memória, registo e testemunho da bênção realizada em culto público.",
                 "Que Deus guarde a criança e conduza a família no caminho da fé.",
                 1000m),
+            new DocumentoTemplateSeed(
+                "FICHA DE ADESÃO DE CENTRO, MINISTÉRIO OU CONGREGAÇÃO",
+                "Ficha de adesão de centros, ministérios e congregações à I.R.E.U.A.",
+                "O aderente declara conhecer e aceitar os princípios, visão, missão, regulamentos internos e estrutura de liderança da Comunidade e da I.R.E.U.A.",
+                "Declara ainda que as informações prestadas são verdadeiras e assume integral responsabilidade pelo seu conteúdo.",
+                1500m),
             new DocumentoTemplateSeed(
                 "CERTIFICADO DE CONSAGRAÇÃO DE PASTOR",
                 "Certificamos que o ministro indicado foi consagrado ao ministério pastoral, ficando reconhecido para servir a Deus e à Igreja com zelo, fidelidade e responsabilidade.",

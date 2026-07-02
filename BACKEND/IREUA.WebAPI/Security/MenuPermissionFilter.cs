@@ -25,6 +25,7 @@ public sealed class MenuPermissionFilter : IAsyncAuthorizationFilter
             ["Genero"] = ["/generos", "/pessoas"],
             ["EstadosCivi"] = ["/estados-civis", "/pessoas"],
             ["Endereco"] = ["/enderecos", "/comunidades", "/estruturas"],
+            ["Municipio"] = ["/municipios", "/enderecos", "/comunidades", "/estruturas"],
             ["Contacto"] = ["/contactos", "/comunidades", "/estruturas"],
             ["Visitante"] = ["/visitantes"],
             ["AnexosMinistro"] = ["/anexos-ministro"],
@@ -34,7 +35,7 @@ public sealed class MenuPermissionFilter : IAsyncAuthorizationFilter
             ["Profile"] = ["/perfis"],
             ["User"] = ["/utilizadores"],
             ["ProfileMenus"] = ["/permissoes"],
-            ["Relatorios"] = ["/relatorios"],
+            ["Relatorios"] = ["/relatorios", "/mapas-inar"],
             ["ConfiguracaoSistema"] = ["/configuracoes"]
         };
 

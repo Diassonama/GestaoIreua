@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
   Button,
+  MenuItem,
   Paper,
   Table,
   TableBody,
@@ -10,6 +11,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from "@mui/material";
 import { AssessmentOutlined, PictureAsPdfOutlined, RefreshOutlined } from "@mui/icons-material";
@@ -23,6 +25,8 @@ interface ReportColumn {
   key: string;
   label: string;
   align?: "left" | "right";
+  width?: number | string;
+  nowrap?: boolean;
 }
 
 interface ReportConfig {
@@ -34,7 +38,39 @@ interface ReportConfig {
   columns: ReportColumn[];
 }
 
+interface ComunidadeOpcao {
+  id: number;
+  label: string;
+}
+
 const reports: ReportConfig[] = [
+  {
+    key: "comunidades",
+    title: "Todas as comunidades",
+    description: "Lista geral de comunidades com localização, liderança e total de estruturas.",
+    endpoint: "/Relatorios/comunidades",
+    pdfEndpoint: "/Relatorios/comunidades/pdf",
+    columns: [
+      { key: "ordem", label: "Nº Ordem", align: "right" },
+      { key: "comunidade", label: "Comunidade" },
+      { key: "liderResumo", label: "Líder" },
+      { key: "totalEstruturas", label: "N.º estruturas", align: "right" },
+      { key: "estado", label: "Estado" },
+    ],
+  },
+  {
+    key: "comunidades-estruturas",
+    title: "Comunidades com estruturas",
+    description: "Relação entre cada comunidade e as suas estruturas internas.",
+    endpoint: "/Relatorios/comunidades-estruturas",
+    pdfEndpoint: "/Relatorios/comunidades-estruturas/pdf",
+    columns: [
+      { key: "ordem", label: "Nº Ordem", align: "right" },
+      { key: "tipoEstrutura", label: "Tipo estrutura" },
+      { key: "estrutura", label: "Estrutura", width: 360, nowrap: true },
+      { key: "liderResumo", label: "Líder" },
+    ],
+  },
   {
     key: "estruturas",
     title: "Estruturas internas",
@@ -42,30 +78,25 @@ const reports: ReportConfig[] = [
     endpoint: "/Relatorios/estruturas-internas",
     pdfEndpoint: "/Relatorios/estruturas-internas/pdf",
     columns: [
+      { key: "ordem", label: "Nº Ordem", align: "right" },
       { key: "tipo", label: "Tipo" },
-      { key: "codigo", label: "Código" },
+      { key: "credencial", label: "Credencial" },
       { key: "nome", label: "Nome" },
       { key: "comunidade", label: "Comunidade" },
-      { key: "provincia", label: "Província" },
-      { key: "municipio", label: "Município" },
-      { key: "bairro", label: "Bairro" },
-      { key: "responsavel", label: "Responsável" },
+      { key: "responsavelResumo", label: "Responsável" },
       { key: "estado", label: "Estado" },
-      { key: "descricao", label: "Descrição" },
     ],
   },
   {
     key: "lugares",
     title: "Lugares de culto",
-    description: "Número e localização por província, município e estrutura interna.",
+    description: "Número de lugares por província e município, com localizações por linha.",
     endpoint: "/Relatorios/lugares-culto",
     pdfEndpoint: "/Relatorios/lugares-culto/pdf",
     columns: [
       { key: "provincia", label: "Província" },
       { key: "municipio", label: "Município" },
-      { key: "estruturaInterna", label: "Estrutura interna" },
-      { key: "numeroLugaresCulto", label: "N.º lugares", align: "right" },
-      { key: "localizacoes", label: "Localizações" },
+      { key: "localizacao", label: "Localizações" },
     ],
   },
   {
@@ -105,29 +136,36 @@ const reports: ReportConfig[] = [
   {
     key: "responsaveis",
     title: "Responsáveis",
-    description: "Indicação dos responsáveis provinciais, municipais e locais disponíveis no cadastro.",
+    description: "Responsáveis das estruturas agrupados por província, município e comunidade.",
     endpoint: "/Relatorios/responsaveis",
     pdfEndpoint: "/Relatorios/responsaveis/pdf",
     columns: [
-      { key: "ambito", label: "Âmbito" },
-      { key: "provincia", label: "Província" },
-      { key: "municipio", label: "Município" },
-      { key: "estruturaInterna", label: "Estrutura interna" },
-      { key: "estruturaNome", label: "Estrutura" },
-      { key: "responsavel", label: "Responsável" },
+      { key: "responsavelResumo", label: "Responsável" },
+      { key: "estrutura", label: "Nome estrutura" },
     ],
   },
   {
     key: "estatisticos",
-    title: "Estatísticos",
-    description: "Indicadores consolidados de comunidades, estruturas, pessoas, fiéis e lugares de culto.",
+    title: "Estatísticos consolidados",
+    description: "Consolidado único por geral, província e província/município com pessoas, fiéis, estruturas, género e faixa etária.",
     endpoint: "/Relatorios/estatisticos",
     pdfEndpoint: "/Relatorios/estatisticos/pdf",
     columns: [
-      { key: "grupo", label: "Grupo" },
-      { key: "indicador", label: "Indicador" },
-      { key: "quantidade", label: "Quantidade", align: "right" },
-      { key: "percentual", label: "Percentual", align: "right" },
+      { key: "ordem", label: "Nº", align: "right" },
+      { key: "nivel", label: "Nível" },
+      { key: "provincia", label: "Província" },
+      { key: "municipio", label: "Município" },
+      { key: "comunidadesAtivas", label: "Comunidades", align: "right" },
+      { key: "estruturasAtivas", label: "Estruturas", align: "right" },
+      { key: "pessoas", label: "Pessoas", align: "right" },
+      { key: "fieisEstimados", label: "Fiéis", align: "right" },
+      { key: "masculino", label: "Masculino", align: "right" },
+      { key: "feminino", label: "Feminino", align: "right" },
+      { key: "outrosGeneros", label: "Outros", align: "right" },
+      { key: "faixa0A17", label: "0-17", align: "right" },
+      { key: "faixa18A35", label: "18-35", align: "right" },
+      { key: "faixa36A59", label: "36-59", align: "right" },
+      { key: "faixa60Mais", label: "60+", align: "right" },
     ],
   },
   {
@@ -200,22 +238,75 @@ const formatValue = (value: ReportRow[string]) => {
   return String(value);
 };
 
+const isMultilineColumn = (key: string) =>
+  key === "liderResumo" || key === "responsavelResumo" || key === "localizacoes";
+
+const renderCellValue = (row: ReportRow, column: ReportColumn, selectedKey: string) => {
+  if (selectedKey === "responsaveis" && column.key === "responsavelResumo") {
+    return (
+      <Box sx={{ whiteSpace: "pre-line", lineHeight: 1.45 }}>
+        <Box component="span" sx={{ display: "block", fontWeight: 800 }}>
+          {formatValue(row.responsavelNome)}
+        </Box>
+        <Box component="span" sx={{ display: "block" }}>{formatValue(row.responsavelContacto)}</Box>
+        <Box component="span" sx={{ display: "block" }}>{formatValue(row.responsavelEndereco)}</Box>
+      </Box>
+    );
+  }
+
+  if (isMultilineColumn(column.key)) {
+    return <Box sx={{ whiteSpace: "pre-line" }}>{formatValue(row[column.key])}</Box>;
+  }
+
+  return formatValue(row[column.key]);
+};
+
 export function Relatorios() {
   const [selectedKey, setSelectedKey] = useState(reports[0].key);
   const [rows, setRows] = useState<ReportRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [comunidades, setComunidades] = useState<ComunidadeOpcao[]>([]);
+  const [comunidadeFiltroId, setComunidadeFiltroId] = useState<number | "">("");
 
   const selectedReport = useMemo(
     () => reports.find((report) => report.key === selectedKey) ?? reports[0],
     [selectedKey],
   );
 
+  const exigeComunidade = selectedReport.key === "comunidades-estruturas";
+  const temFiltroComunidade = exigeComunidade || selectedReport.key === "estruturas";
+  const comunidadeSelecionadaNome = useMemo(
+    () => comunidades.find((item) => item.id === comunidadeFiltroId)?.label,
+    [comunidades, comunidadeFiltroId],
+  );
+  const comunidadeTopo = useMemo(() => {
+    if (!exigeComunidade) return "";
+    if (comunidadeSelecionadaNome) return comunidadeSelecionadaNome;
+    const nomeDaLista = rows[0]?.comunidade;
+    return typeof nomeDaLista === "string" ? nomeDaLista : "";
+  }, [comunidadeSelecionadaNome, exigeComunidade, rows]);
+
+  const requestParams = useMemo(() => {
+    if (temFiltroComunidade && comunidadeFiltroId) {
+      return { comunidadeId: comunidadeFiltroId };
+    }
+
+    return undefined;
+  }, [comunidadeFiltroId, temFiltroComunidade]);
+
   const load = async () => {
+    if (exigeComunidade && !comunidadeFiltroId) {
+      setRows([]);
+      setError("Selecione a comunidade para consultar o relatório comunidade estrutura.");
+      return;
+    }
+
+
     setLoading(true);
     setError("");
     try {
-      const response = await api.get<ReportRow[]>(selectedReport.endpoint);
+      const response = await api.get<ReportRow[]>(selectedReport.endpoint, { params: requestParams });
       setRows(response.data);
     } catch (requestError) {
       setError(getApiError(requestError));
@@ -226,9 +317,18 @@ export function Relatorios() {
   };
 
   const downloadPdf = async () => {
+    if (exigeComunidade && !comunidadeFiltroId) {
+      setError("Selecione a comunidade para baixar o relatório comunidade estrutura.");
+      return;
+    }
+
+
     setError("");
     try {
-      const response = await api.get<Blob>(selectedReport.pdfEndpoint, { responseType: "blob" });
+      const response = await api.get<Blob>(selectedReport.pdfEndpoint, {
+        responseType: "blob",
+        params: requestParams,
+      });
       const disposition = response.headers["content-disposition"] as string | undefined;
       const encodedName = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
       const simpleName = disposition?.match(/filename="?([^";]+)"?/i)?.[1];
@@ -246,7 +346,23 @@ export function Relatorios() {
 
   useEffect(() => {
     void load();
-  }, [selectedReport.endpoint]);
+  }, [selectedReport.endpoint, exigeComunidade, comunidadeFiltroId, requestParams]);
+
+  useEffect(() => {
+    api.get<Array<Record<string, unknown>>>("/Comunidade/selecionar")
+      .then((response) => {
+        const options = response.data
+          .map((item) => ({
+            id: Number(item.id),
+            label: String(item.label ?? item.nome ?? `Comunidade ${item.id}`),
+          }))
+          .filter((item) => item.id > 0)
+          .sort((a, b) => a.label.localeCompare(b.label, "pt"));
+
+        setComunidades(options);
+      })
+      .catch(() => setComunidades([]));
+  }, []);
 
   return (
     <>
@@ -284,7 +400,26 @@ export function Relatorios() {
           <Box>
             <Typography variant="h3">{selectedReport.title}</Typography>
             <Typography variant="body2" color="text.secondary">{selectedReport.description}</Typography>
+            {exigeComunidade && comunidadeTopo && (
+              <Typography variant="body2" sx={{ mt: 0.5, fontWeight: 700 }}>
+                Comunidade: {comunidadeTopo}
+              </Typography>
+            )}
           </Box>
+          {temFiltroComunidade && (
+            <TextField
+              select
+              label={exigeComunidade ? "Comunidade *" : "Filtrar por comunidade"}
+              value={comunidadeFiltroId}
+              onChange={(event) => setComunidadeFiltroId(event.target.value === "" ? "" : Number(event.target.value))}
+              sx={{ minWidth: 280 }}
+            >
+              <MenuItem value="">{exigeComunidade ? "Selecione" : "Todas"}</MenuItem>
+              {comunidades.map((item) => (
+                <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>
+              ))}
+            </TextField>
+          )}
           <Button variant="contained" startIcon={loading ? <AssessmentOutlined /> : <RefreshOutlined />} onClick={load} disabled={loading}>
             {loading ? "A consultar..." : "Atualizar"}
           </Button>
@@ -303,20 +438,66 @@ export function Relatorios() {
               <TableHead>
                 <TableRow>
                   {selectedReport.columns.map((column) => (
-                    <TableCell key={column.key} align={column.align}>{column.label}</TableCell>
+                    <TableCell
+                      key={column.key}
+                      align={column.align}
+                      sx={{ width: column.width, whiteSpace: column.nowrap ? "nowrap" : undefined }}
+                    >
+                      {column.label}
+                    </TableCell>
                   ))}
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rows.map((row, index) => (
-                  <TableRow key={index} hover>
-                    {selectedReport.columns.map((column) => (
-                      <TableCell key={column.key} align={column.align}>
-                        {formatValue(row[column.key])}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
+                {rows.map((row, index) => {
+                  const provincia = formatValue(row.provincia);
+                  const municipio = formatValue(row.municipio);
+                  const comunidade = formatValue(row.comunidade);
+                  const previous = rows[index - 1];
+                  const mudouProvincia = selectedReport.key === "responsaveis" && (!previous || previous.provincia !== row.provincia);
+                  const mudouMunicipio = selectedReport.key === "responsaveis" && (!previous || previous.provincia !== row.provincia || previous.municipio !== row.municipio);
+                  const mudouComunidade = selectedReport.key === "responsaveis" && (!previous || previous.provincia !== row.provincia || previous.municipio !== row.municipio || previous.comunidade !== row.comunidade);
+
+                  return (
+                    <Fragment key={`grupo-${index}`}>
+                      {mudouProvincia && (
+                        <TableRow key={`provincia-${provincia}-${index}`}>
+                          <TableCell colSpan={selectedReport.columns.length} sx={{ bgcolor: "rgba(23, 107, 91, 0.1)", fontWeight: 900 }}>
+                            {provincia}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {mudouMunicipio && (
+                        <TableRow key={`municipio-${provincia}-${municipio}-${index}`}>
+                          <TableCell colSpan={selectedReport.columns.length} sx={{ pl: 4, bgcolor: "rgba(0, 0, 0, 0.03)", fontWeight: 800 }}>
+                            {municipio}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {mudouComunidade && (
+                        <TableRow key={`comunidade-${provincia}-${municipio}-${comunidade}-${index}`}>
+                          <TableCell colSpan={selectedReport.columns.length} sx={{ pl: 7, bgcolor: "rgba(0, 0, 0, 0.015)", fontWeight: 800 }}>
+                            {comunidade}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      <TableRow key={`linha-${index}`} hover>
+                        {selectedReport.columns.map((column) => (
+                          <TableCell
+                            key={column.key}
+                            align={column.align}
+                            sx={{
+                              width: column.width,
+                              whiteSpace: column.nowrap ? "nowrap" : undefined,
+                            }}
+                          >
+                            {renderCellValue(row, column, selectedReport.key)}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </Fragment>
+                  );
+                })}
                 {!rows.length && (
                   <TableRow>
                     <TableCell colSpan={selectedReport.columns.length}>

@@ -17,13 +17,29 @@ public partial class Pessoa
 
     public int? EstruturaIgrejaId { get; private set; }
 
+    public int? MunicipioId { get; private set; }
+
+    public int? PaisId { get; private set; }
+
+    public string? Bairro { get; private set; }
+
+    public string? Rua { get; private set; }
+
     public string? NumeroDocumento { get; private set; }
 
+    public string? Nacionalidade { get; private set; }
+
     public DateOnly? DataNascimento { get; private set; }
+
+    public int? AnoInicioMinisterio { get; private set; }
 
     public int GeneroId { get; private set; }
 
     public int EstadoCivilId { get; private set; }
+
+    public string? Telefone { get; private set; }
+
+    public string? Email { get; private set; }
 
     public bool IsActive { get; private set; }
 
@@ -48,6 +64,10 @@ public partial class Pessoa
     public virtual EstadosCivi EstadoCivil { get; private set; } = null!;
 
     public virtual EstruturasIgreja? EstruturaIgreja { get; private set; }
+
+    public virtual Municipio? Municipio { get; private set; }
+
+    public virtual Pais? Pais { get; private set; }
 
     public virtual FormacaoAcademica? FormacaoAcademicaCadastro { get; private set; }
 
@@ -74,9 +94,17 @@ public partial class Pessoa
         string? numeroDocumento = null,
         int? funcaoId = null,
         int? estruturaIgrejaId = null,
+        int? municipioId = null,
+        int? paisId = null,
+        string? bairro = null,
+        string? rua = null,
         DateOnly? dataNascimento = null,
+        int? anoInicioMinisterio = null,
+        string? nacionalidade = null,
         int generoId = default,
         int estadoCivilId = default,
+        string? telefone = null,
+        string? email = null,
         string? fotoUrl = null,
         string? formacaoAcademica = null,
         string? formacaoReligiosa = null,
@@ -114,9 +142,17 @@ public partial class Pessoa
         NumeroDocumento = string.IsNullOrWhiteSpace(numeroDocumento) ? null : numeroDocumento.Trim().ToUpperInvariant();
         FuncaoId = funcaoId;
         EstruturaIgrejaId = estruturaIgrejaId;
+        MunicipioId = municipioId;
+        PaisId = paisId;
+        Bairro = string.IsNullOrWhiteSpace(bairro) ? null : bairro.Trim();
+        Rua = string.IsNullOrWhiteSpace(rua) ? null : rua.Trim();
         DataNascimento = dataNascimento;
+        AnoInicioMinisterio = anoInicioMinisterio;
+        Nacionalidade = string.IsNullOrWhiteSpace(nacionalidade) ? null : nacionalidade.Trim().ToUpperInvariant();
         GeneroId = generoId;
         EstadoCivilId = estadoCivilId;
+        Telefone = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
         FotoUrl = string.IsNullOrWhiteSpace(fotoUrl) ? null : fotoUrl.Trim();
         FormacaoAcademica = string.IsNullOrWhiteSpace(formacaoAcademica) ? null : formacaoAcademica.Trim();
         FormacaoReligiosa = string.IsNullOrWhiteSpace(formacaoReligiosa) ? null : formacaoReligiosa.Trim();
@@ -142,10 +178,18 @@ public partial class Pessoa
         int comunidadeId,
         int? funcaoId,
         int? estruturaIgrejaId,
+        int? municipioId,
+        int? paisId,
+        string? bairro,
+        string? rua,
         string? numeroDocumento,
         DateOnly? dataNascimento,
+        int? anoInicioMinisterio,
+        string? nacionalidade,
         int generoId,
         int estadoCivilId,
+        string? telefone,
+        string? email,
         int? formacaoAcademicaId,
         int? formacaoReligiosaId,
         string? formacaoAcademica = null,
@@ -177,9 +221,17 @@ public partial class Pessoa
         ComunidadeId = comunidadeId;
         FuncaoId = funcaoId;
         EstruturaIgrejaId = estruturaIgrejaId;
+        MunicipioId = municipioId;
+        PaisId = paisId;
+        Bairro = string.IsNullOrWhiteSpace(bairro) ? null : bairro.Trim();
+        Rua = string.IsNullOrWhiteSpace(rua) ? null : rua.Trim();
         DataNascimento = dataNascimento;
+        AnoInicioMinisterio = anoInicioMinisterio;
+        Nacionalidade = string.IsNullOrWhiteSpace(nacionalidade) ? null : nacionalidade.Trim().ToUpperInvariant();
         GeneroId = generoId;
         EstadoCivilId = estadoCivilId;
+        Telefone = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
         AlterarDocumento(numeroDocumento);
         AlterarFormacao(formacaoAcademica, formacaoReligiosa);
         AlterarFormacao(formacaoAcademicaId, formacaoReligiosaId);

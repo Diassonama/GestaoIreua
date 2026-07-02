@@ -52,6 +52,16 @@ public partial class Municipio
         Status = 1;
     }
 
+    public Municipio(int id, int provinciaId, string nome) : this(provinciaId, nome)
+    {
+        if (id <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(id));
+        }
+
+        Id = id;
+    }
+
     public void AlterarNome(string nome)
     {
         if (string.IsNullOrWhiteSpace(nome))

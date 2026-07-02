@@ -38,6 +38,7 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
                 && (!scope.EstruturaIgrejaId.HasValue || item.EstruturaIgrejaId == scope.EstruturaIgrejaId.Value));
 
         var pessoas = await query
+            .Include(item => item.Pais)
             .OrderBy(item => item.Nome)
             .Select(item => new PessoaListaDto(
                 item.Id,
@@ -47,9 +48,17 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
                 item.FuncaoId,
                 item.ComunidadeId,
                 item.EstruturaIgrejaId,
+                item.MunicipioId,
+                item.PaisId,
+                item.Bairro,
+                item.Rua,
+                item.Pais != null ? item.Pais.PaisNome : item.Nacionalidade,
                 item.DataNascimento,
+                item.AnoInicioMinisterio,
                 item.GeneroId,
                 item.EstadoCivilId,
+                item.Telefone,
+                item.Email,
                 item.FormacaoAcademicaId,
                 item.FormacaoReligiosaId,
                 item.FotoUrl,
@@ -70,6 +79,7 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
 
         var scope = User.GetTenantScope();
         var pessoa = await _dbContext.Pessoas
+            .Include(item => item.Pais)
             .AsNoTracking()
             .Where(item =>
                 item.Id == pessoaId
@@ -83,9 +93,17 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
                 item.FuncaoId,
                 item.ComunidadeId,
                 item.EstruturaIgrejaId,
+                item.MunicipioId,
+                item.PaisId,
+                item.Bairro,
+                item.Rua,
+                item.Pais != null ? item.Pais.PaisNome : item.Nacionalidade,
                 item.DataNascimento,
+                item.AnoInicioMinisterio,
                 item.GeneroId,
                 item.EstadoCivilId,
+                item.Telefone,
+                item.Email,
                 item.FormacaoAcademicaId,
                 item.FormacaoReligiosaId,
                 item.FotoUrl,
@@ -144,10 +162,16 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
             var formacaoReligiosaId = dto.FormacaoReligiosaId is > 0
                 ? dto.FormacaoReligiosaId.Value
                 : formacaoReligiosaNaoInformadaId;
+            var nacionalidade = await ObterPaisNomeAsync(dto.PaisId, dto.Nacionalidade, cancellationToken);
 
             if (EhServo(tipoPessoa) && (formacaoAcademicaId == formacaoAcademicaNaoInformadaId || formacaoReligiosaId == formacaoReligiosaNaoInformadaId))
             {
                 return BadRequest(new { mensagem = "Para Servo, informe a formação académica e a formação religiosa." });
+            }
+
+            if (EhServo(tipoPessoa) && !AnoInicioMinisterioValido(dto.AnoInicioMinisterio))
+            {
+                return BadRequest(new { mensagem = "Para Servo, informe um ano de início do ministério válido." });
             }
 
             var documentoExiste = await _dbContext.Pessoas
@@ -178,9 +202,17 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
                         numeroDocumentoNormalizado,
                         dto.FuncaoId,
                         estruturaIgrejaId,
+                        dto.MunicipioId,
+                        dto.PaisId,
+                        dto.Bairro,
+                        dto.Rua,
                         dto.DataNascimento,
+                        dto.AnoInicioMinisterio,
+                        nacionalidade,
                         dto.GeneroId,
                         dto.EstadoCivilId,
+                        dto.Telefone,
+                        dto.Email,
                         formacaoAcademica: dto.FormacaoAcademica,
                         formacaoReligiosa: dto.FormacaoReligiosa,
                         formacaoAcademicaId: formacaoAcademicaId,
@@ -281,10 +313,16 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
             var formacaoReligiosaId = dto.FormacaoReligiosaId is > 0
                 ? dto.FormacaoReligiosaId.Value
                 : formacaoReligiosaNaoInformadaId;
+            var nacionalidade = await ObterPaisNomeAsync(dto.PaisId, dto.Nacionalidade, cancellationToken);
 
             if (EhServo(tipoPessoa) && (formacaoAcademicaId == formacaoAcademicaNaoInformadaId || formacaoReligiosaId == formacaoReligiosaNaoInformadaId))
             {
                 return BadRequest(new { mensagem = "Para Servo, informe a formação académica e a formação religiosa." });
+            }
+
+            if (EhServo(tipoPessoa) && !AnoInicioMinisterioValido(dto.AnoInicioMinisterio))
+            {
+                return BadRequest(new { mensagem = "Para Servo, informe um ano de início do ministério válido." });
             }
 
             var estruturaIgrejaId = dto.EstruturaIgrejaId.HasValue && dto.EstruturaIgrejaId.Value > 0
@@ -301,10 +339,18 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
                 dto.ComunidadeId,
                 dto.FuncaoId,
                 estruturaIgrejaId,
+                dto.MunicipioId,
+                dto.PaisId,
+                dto.Bairro,
+                dto.Rua,
                 numeroDocumentoNormalizado,
                 dto.DataNascimento,
+                dto.AnoInicioMinisterio,
+                nacionalidade,
                 dto.GeneroId,
                 dto.EstadoCivilId,
+                dto.Telefone,
+                dto.Email,
                 formacaoAcademicaId,
                 formacaoReligiosaId,
                 dto.FormacaoAcademica,
@@ -418,6 +464,32 @@ public sealed class PessoaController : LegacyCrudController<Pessoa>
         return tipoPessoa.Nome.Contains("SERVO", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool AnoInicioMinisterioValido(int? anoInicioMinisterio)
+    {
+        var anoAtual = DateTime.UtcNow.AddHours(1).Year;
+        return anoInicioMinisterio is >= 1900 && anoInicioMinisterio <= anoAtual;
+    }
+
+    private async Task<string?> ObterPaisNomeAsync(int? paisId, string? paisFallback, CancellationToken cancellationToken)
+    {
+        if (paisId is null or <= 0)
+        {
+            return paisFallback;
+        }
+
+        var pais = await _dbContext.Paises
+            .Where(item => item.IdPais == paisId.Value)
+            .Select(item => item.PaisNome)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (pais is null)
+        {
+            throw new InvalidOperationException("País inválido.");
+        }
+
+        return pais;
+    }
+
     private bool EscopoPermitePessoa(int comunidadeId, int? estruturaIgrejaId)
     {
         var scope = User.GetTenantScope();
@@ -443,9 +515,17 @@ public sealed record PessoaListaDto(
     int? FuncaoId,
     int ComunidadeId,
     int? EstruturaIgrejaId,
+    int? MunicipioId,
+    int? PaisId,
+    string? Bairro,
+    string? Rua,
+    string? Nacionalidade,
     DateOnly? DataNascimento,
+    int? AnoInicioMinisterio,
     int GeneroId,
     int EstadoCivilId,
+    string? Telefone,
+    string? Email,
     int? FormacaoAcademicaId,
     int? FormacaoReligiosaId,
     string? FotoUrl,

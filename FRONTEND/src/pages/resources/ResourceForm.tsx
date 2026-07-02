@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Autocomplete, Box, Button, Divider, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
-import { AddOutlined, ArrowBackOutlined, CloudUploadOutlined, DeleteOutline, PhotoCameraOutlined, SaveOutlined } from "@mui/icons-material";
+import {
+  AddOutlined,
+  ArrowBackOutlined,
+  CloudUploadOutlined,
+  DeleteOutline,
+  PhotoCameraOutlined,
+  SaveOutlined,
+} from "@mui/icons-material";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
@@ -29,7 +36,9 @@ const fieldSchema = (field: ResourceField) => {
       : z.preprocess((value) => value === "" || value === null ? undefined : value, number.optional());
   }
   const text = z.string();
-  return field.required ? text.trim().min(1, `${field.label} é obrigatório.`) : text.optional();
+  return field.required
+    ? text.trim().min(1, `${field.label} é obrigatório.`)
+    : z.preprocess((value) => value === null ? undefined : value, text.optional());
 };
 
 interface ProvinciaOption {
@@ -87,9 +96,12 @@ export function ResourceForm() {
   const tipoPessoaId = useWatch({ control, name: "tipoPessoaId" });
   const formacaoAcademicaId = useWatch({ control, name: "formacaoAcademicaId" });
   const formacaoReligiosaId = useWatch({ control, name: "formacaoReligiosaId" });
+  const anoInicioMinisterio = useWatch({ control, name: "anoInicioMinisterio" });
   const formularioComunidade = resourceKey === "comunidades";
   const formularioEstrutura = resourceKey === "estruturas";
+  const formularioDocumento = resourceKey === "documentos";
   const formularioPessoa = resourceKey === "pessoas";
+  const formularioComLocalidade = formularioComunidade || formularioEstrutura || formularioPessoa;
   const formularioComContactos = formularioComunidade || formularioEstrutura;
   const tipoPessoaSelecionado = relationOptions.tipoPessoaId?.find((option) => option.id === Number(tipoPessoaId));
   const pessoaEhServo = formularioPessoa && (tipoPessoaSelecionado?.label ?? "").toLocaleUpperCase("pt").includes("SERVO");
@@ -99,7 +111,7 @@ export function ResourceForm() {
   };
 
   useEffect(() => {
-    if (!formularioComunidade) return;
+    if (!formularioComLocalidade) return;
 
     setLoadingLocalidades(true);
     Promise.all([
@@ -120,7 +132,7 @@ export function ResourceForm() {
       })
       .catch((requestError) => setError(getApiError(requestError)))
       .finally(() => setLoadingLocalidades(false));
-  }, [formularioComunidade]);
+  }, [formularioComLocalidade]);
 
   useEffect(() => {
     const relationshipFields = formFields.map((field) => field.name).filter((fieldName) => relationSources[fieldName]);
@@ -157,10 +169,10 @@ export function ResourceForm() {
   }, [formularioComContactos, formularioComunidade, id]);
 
   useEffect(() => {
-    if (!formularioComunidade || !municipioId || provinciaId || !municipios.length) return;
+    if (!formularioComLocalidade || !municipioId || provinciaId || !municipios.length) return;
     const municipioAtual = municipios.find((municipio) => municipio.id === Number(municipioId));
     if (municipioAtual) setProvinciaId(municipioAtual.provinciaId);
-  }, [formularioComunidade, municipioId, municipios, provinciaId]);
+  }, [formularioComLocalidade, municipioId, municipios, provinciaId]);
 
   useEffect(() => {
     if (!comunidadeId || !estruturaIgrejaId) return;
@@ -181,6 +193,28 @@ export function ResourceForm() {
   }, [comunidadeId, pessoaId, relationOptions.pessoaId, setValue]);
 
   useEffect(() => {
+    if (!formularioDocumento || id) return;
+    const origem = estruturaIgrejaId
+      ? { endpoint: `/EstruturasIgreja/${Number(estruturaIgrejaId)}` }
+      : comunidadeId
+      ? { endpoint: `/Comunidade/${Number(comunidadeId)}` }
+      : null;
+
+    if (!origem) return;
+
+    api.get<ResourceRecord>(origem.endpoint)
+      .then(({ data }) => {
+        if (typeof data.bairro === "string") {
+          setValue("bairro", data.bairro, { shouldDirty: true, shouldValidate: true });
+        }
+        if (typeof data.rua === "string") {
+          setValue("rua", data.rua, { shouldDirty: true });
+        }
+      })
+      .catch((requestError) => setError(getApiError(requestError)));
+  }, [comunidadeId, estruturaIgrejaId, formularioDocumento, id, setValue]);
+
+  useEffect(() => {
     if (!config || !id) return;
     resourceService.getById(config, id)
       .then((record) => {
@@ -188,6 +222,11 @@ export function ResourceForm() {
         const normalizedRecord = Object.fromEntries(
           Object.entries(record).map(([key, value]) => {
             const field = formFields.find((item) => item.name === key);
+
+            if (value === null && !field?.required) {
+              return [key, ""];
+            }
+
             return [key, field?.type === "number" && !field.required && value === null ? "" : value];
           }),
         );
@@ -207,12 +246,10 @@ export function ResourceForm() {
   const onSubmit = async (values: ResourceRecord) => {
     setError("");
     try {
-      if (resourceKey === "documentos") {
+      if (resourceKey === "documentos" && !id) {
         navigate("/documentos/pagamento", {
           state: {
-            emissao: id
-              ? { ...loadedRecord, ...values, id: Number(id) }
-              : values,
+            emissao: values,
           },
         });
         return;
@@ -232,6 +269,15 @@ export function ResourceForm() {
       )) {
         setError("Para Servo, informe a formação académica e a formação religiosa.");
         return;
+      }
+
+      if (pessoaEhServo) {
+        const ano = Number(anoInicioMinisterio);
+        const anoAtual = new Date().getFullYear();
+        if (!ano || ano < 1900 || ano > anoAtual) {
+          setError("Para Servo, informe um ano de início do ministério válido.");
+          return;
+        }
       }
 
       let arquivoUrl = typeof values.arquivoUrl === "string" ? values.arquivoUrl : "";
@@ -383,8 +429,8 @@ export function ResourceForm() {
                   </>
                 )}
               </Box>
-            ) : field.name === "municipioId" && formularioComunidade ? (
-              <Box key="localidade-comunidade" sx={{ display: "contents" }}>
+            ) : field.name === "municipioId" && formularioComLocalidade ? (
+              <Box key={`localidade-${resourceKey}`} sx={{ display: "contents" }}>
                 <TextField
                   select
                   label="Província"
@@ -513,7 +559,11 @@ export function ResourceForm() {
                       onChange={(event) => input.onChange(event.target.value === "" ? null : Number(event.target.value))}
                       label={field.label}
                       required={required}
-                      disabled={loadingRelations || (filterByComunidade && !comunidadeId)}
+                      disabled={
+                        loadingRelations
+                        || (filterByComunidade && !comunidadeId)
+                        || (formularioDocumento && Boolean(id) && field.name === "templateId")
+                      }
                       error={Boolean(errors[field.name])}
                       helperText={errors[field.name]?.message as string | undefined
                         ?? (pessoaEhServo && (field.name === "formacaoAcademicaId" || field.name === "formacaoReligiosaId")
@@ -536,7 +586,21 @@ export function ResourceForm() {
                 name={field.name}
                 control={control}
                 render={({ field: input }) => (
-                  <TextField {...input} value={input.value ?? ""} onChange={(event) => input.onChange(field.type === "number" && event.target.value !== "" ? Number(event.target.value) : event.target.value)} type={field.type || "text"} label={field.label} required={field.required} multiline={field.multiline} rows={field.rows} error={Boolean(errors[field.name])} helperText={errors[field.name]?.message as string | undefined} fullWidth slotProps={field.type === "date" ? { inputLabel: { shrink: true } } : undefined} />
+                  <TextField
+                    {...input}
+                    value={input.value ?? ""}
+                    onChange={(event) => input.onChange(field.type === "number" && event.target.value !== "" ? Number(event.target.value) : event.target.value)}
+                    type={field.type || "text"}
+                    label={field.label}
+                    required={field.required || (pessoaEhServo && field.name === "anoInicioMinisterio")}
+                    multiline={field.multiline}
+                    rows={field.rows}
+                    error={Boolean(errors[field.name])}
+                    helperText={errors[field.name]?.message as string | undefined
+                      ?? (pessoaEhServo && field.name === "anoInicioMinisterio" ? "Obrigatório para Servo." : undefined)}
+                    fullWidth
+                    slotProps={field.type === "date" ? { inputLabel: { shrink: true } } : undefined}
+                  />
                 )}
               />
             ))}

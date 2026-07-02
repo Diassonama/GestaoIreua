@@ -13,7 +13,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { DeleteOutline, DownloadOutlined, EditOutlined, VisibilityOutlined } from "@mui/icons-material";
+import { DeleteOutline, DownloadOutlined, EditOutlined, OpenInNewOutlined, VisibilityOutlined } from "@mui/icons-material";
 import type { ResourceField, ResourceRecord } from "../../types/resource";
 
 interface Props {
@@ -27,6 +27,7 @@ interface Props {
   onEdit?: (row: ResourceRecord) => void;
   onDelete?: (row: ResourceRecord) => void;
   onDownload?: (row: ResourceRecord) => void;
+  onOpenFile?: (row: ResourceRecord) => void;
 }
 
 const displayValue = (value: unknown, field: ResourceField) => {
@@ -44,7 +45,7 @@ const displayValue = (value: unknown, field: ResourceField) => {
   return String(value);
 };
 
-export function DataTable({ rows, fields, page, rowsPerPage, onPageChange, onRowsPerPageChange, onView, onEdit, onDelete, onDownload }: Props) {
+export function DataTable({ rows, fields, page, rowsPerPage, onPageChange, onRowsPerPageChange, onView, onEdit, onDelete, onDownload, onOpenFile }: Props) {
   const columns = fields.filter((field) => field.list);
   const visibleRows = rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
@@ -54,17 +55,22 @@ export function DataTable({ rows, fields, page, rowsPerPage, onPageChange, onRow
         <Table size="small" sx={{ minWidth: 720 }}>
           <TableHead><TableRow>{columns.map((field) => <TableCell key={field.name}>{field.label}</TableCell>)}<TableCell align="right" sx={{ width: 136 }}>Ações</TableCell></TableRow></TableHead>
           <TableBody>
-            {visibleRows.map((row, index) => (
-              <TableRow hover key={String(row.id ?? index)}>
-                {columns.map((field) => <TableCell key={field.name}>{displayValue(row[field.name], field)}</TableCell>)}
-                <TableCell align="right">
-                  {onView && <Tooltip title="Visualizar"><IconButton size="small" onClick={() => onView(row)}><VisibilityOutlined fontSize="small" /></IconButton></Tooltip>}
-                  {onDownload && row.pago !== false && <Tooltip title="Baixar PDF"><IconButton size="small" color="primary" onClick={() => onDownload(row)}><DownloadOutlined fontSize="small" /></IconButton></Tooltip>}
-                  {onEdit && <Tooltip title="Editar"><IconButton size="small" onClick={() => onEdit(row)}><EditOutlined fontSize="small" /></IconButton></Tooltip>}
-                  {onDelete && <Tooltip title="Eliminar"><IconButton size="small" color="error" onClick={() => onDelete(row)}><DeleteOutline fontSize="small" /></IconButton></Tooltip>}
-                </TableCell>
-              </TableRow>
-            ))}
+            {visibleRows.map((row, index) => {
+              const canEditRow = !("pago" in row) || row.pago !== true;
+
+              return (
+                <TableRow hover key={String(row.id ?? index)}>
+                  {columns.map((field) => <TableCell key={field.name}>{displayValue(row[field.name], field)}</TableCell>)}
+                  <TableCell align="right">
+                    {onView && <Tooltip title="Visualizar"><IconButton size="small" onClick={() => onView(row)}><VisibilityOutlined fontSize="small" /></IconButton></Tooltip>}
+                    {onOpenFile && <Tooltip title="Abrir documento"><IconButton size="small" color="primary" onClick={() => onOpenFile(row)}><OpenInNewOutlined fontSize="small" /></IconButton></Tooltip>}
+                    {onDownload && row.pago !== false && <Tooltip title="Baixar PDF"><IconButton size="small" color="primary" onClick={() => onDownload(row)}><DownloadOutlined fontSize="small" /></IconButton></Tooltip>}
+                    {onEdit && canEditRow && <Tooltip title="Editar"><IconButton size="small" onClick={() => onEdit(row)}><EditOutlined fontSize="small" /></IconButton></Tooltip>}
+                    {onDelete && <Tooltip title="Eliminar"><IconButton size="small" color="error" onClick={() => onDelete(row)}><DeleteOutline fontSize="small" /></IconButton></Tooltip>}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
             {!visibleRows.length && <TableRow><TableCell colSpan={columns.length + 1}><Box sx={{ py: 6, textAlign: "center" }}><Typography fontWeight={650}>Nenhum registo encontrado</Typography><Typography variant="body2" color="text.secondary">Altere a pesquisa ou crie um novo registo.</Typography></Box></TableCell></TableRow>}
           </TableBody>
         </Table>

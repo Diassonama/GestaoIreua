@@ -7,7 +7,9 @@ export interface RelationOption {
 }
 
 export const relationSources: Record<string, string> = {
+  provinciaId: "/Provincia/selecionar",
   municipioId: "/Municipio/selecionar",
+  paisId: "/Pais/selecionar",
   comunidadeId: "/Comunidade/selecionar",
   estruturaIgrejaId: "/EstruturasIgreja/selecionar",
   tipoEstruturaId: "/TiposEstrutura",
@@ -32,6 +34,10 @@ const asRelationOption = (fieldName: string, item: Record<string, unknown>): Rel
   id: Number(item.id),
   label: String(fieldName === "municipioId"
     ? item.municipio1 ?? item.nome ?? `Município ${item.id}`
+    : fieldName === "paisId"
+    ? `${item.pais ?? item.nome ?? `País ${item.id}`}${item.nacionalidade ? ` - ${item.nacionalidade}` : ""}`
+    : fieldName === "provinciaId"
+    ? item.provincia1 ?? item.nome ?? `Província ${item.id}`
     : fieldName === "assinantePrincipalId" || fieldName === "assinanteAuxiliarId"
       ? `${item.tituloEclesiastico ? `${item.tituloEclesiastico} ` : ""}${item.nome}${item.cargo ? ` - ${item.cargo}` : ""}`
     : fieldName === "utilizadorId"

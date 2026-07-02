@@ -244,6 +244,24 @@ namespace IREUA.Infrastructure.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(150)");
 
+                    b.Property<int?>("NumeroEstimadoFieis")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ResponsavelLocal")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("ResponsavelMunicipal")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("ResponsavelProvincial")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
                     b.Property<string>("Rua")
                         .HasMaxLength(255)
                         .IsUnicode(false)
@@ -618,6 +636,24 @@ namespace IREUA.Infrastructure.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(150)");
 
+                    b.Property<int?>("NumeroEstimadoFieis")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ResponsavelLocal")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("ResponsavelMunicipal")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("ResponsavelProvincial")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
                     b.Property<string>("Rua")
                         .HasMaxLength(255)
                         .IsUnicode(false)
@@ -641,6 +677,82 @@ namespace IREUA.Infrastructure.Migrations
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("IREUA.Domain.Entities.Scaffolded.FormacaoAcademica", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataCriacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(255)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_FormacaoAcademica");
+
+                    b.HasIndex(new[] { "Nome" }, "UQ_FormacaoAcademica_Nome")
+                        .IsUnique();
+
+                    b.ToTable("FormacaoAcademica", (string)null);
+                });
+
+            modelBuilder.Entity("IREUA.Domain.Entities.Scaffolded.FormacaoReligiosa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataCriacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(255)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_FormacaoReligiosa");
+
+                    b.HasIndex(new[] { "Nome" }, "UQ_FormacaoReligiosa_Nome")
+                        .IsUnique();
+
+                    b.ToTable("FormacaoReligiosa", (string)null);
                 });
 
             modelBuilder.Entity("IREUA.Domain.Entities.Scaffolded.FormasPagamento", b =>
@@ -1134,6 +1246,11 @@ namespace IREUA.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Bairro")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<int>("ComunidadeId")
                         .HasColumnType("int");
 
@@ -1145,10 +1262,31 @@ namespace IREUA.Infrastructure.Migrations
                     b.Property<DateOnly?>("DataNascimento")
                         .HasColumnType("date");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
                     b.Property<int>("EstadoCivilId")
                         .HasColumnType("int");
 
                     b.Property<int?>("EstruturaIgrejaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FormacaoAcademica")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int?>("FormacaoAcademicaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FormacaoReligiosa")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int?>("FormacaoReligiosaId")
                         .HasColumnType("int");
 
                     b.Property<string>("FotoUrl")
@@ -1167,6 +1305,9 @@ namespace IREUA.Infrastructure.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<int?>("MunicipioId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1177,6 +1318,16 @@ namespace IREUA.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .IsUnicode(false)
                         .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Rua")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("Telefone")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
 
                     b.Property<int>("TipoPessoaId")
                         .HasColumnType("int");
@@ -1190,9 +1341,15 @@ namespace IREUA.Infrastructure.Migrations
 
                     b.HasIndex("EstruturaIgrejaId");
 
+                    b.HasIndex("FormacaoAcademicaId");
+
+                    b.HasIndex("FormacaoReligiosaId");
+
                     b.HasIndex("FuncaoId");
 
                     b.HasIndex("GeneroId");
+
+                    b.HasIndex("MunicipioId");
 
                     b.HasIndex("TipoPessoaId");
 
@@ -1788,6 +1945,9 @@ namespace IREUA.Infrastructure.Migrations
                         .HasColumnType("varchar(30)")
                         .HasDefaultValue("NOVO");
 
+                    b.Property<int?>("EstruturaIgrejaId")
+                        .HasColumnType("int");
+
                     b.Property<string>("NomeCompleto")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1806,6 +1966,8 @@ namespace IREUA.Infrastructure.Migrations
                         .HasName("PK__Visitant__3214EC0735907D79");
 
                     b.HasIndex(new[] { "ComunidadeId" }, "IX_Visitantes_ComunidadeId");
+
+                    b.HasIndex(new[] { "EstruturaIgrejaId" }, "IX_Visitantes_EstruturaIgrejaId");
 
                     b.ToTable("Visitantes");
                 });
@@ -2120,6 +2282,16 @@ namespace IREUA.Infrastructure.Migrations
                         .HasForeignKey("EstruturaIgrejaId")
                         .HasConstraintName("FK__Pessoas__Estrutu__7E37BEF6");
 
+                    b.HasOne("IREUA.Domain.Entities.Scaffolded.FormacaoAcademica", "FormacaoAcademicaCadastro")
+                        .WithMany("Pessoas")
+                        .HasForeignKey("FormacaoAcademicaId")
+                        .HasConstraintName("FK_Pessoas_FormacaoAcademica");
+
+                    b.HasOne("IREUA.Domain.Entities.Scaffolded.FormacaoReligiosa", "FormacaoReligiosaCadastro")
+                        .WithMany("Pessoas")
+                        .HasForeignKey("FormacaoReligiosaId")
+                        .HasConstraintName("FK_Pessoas_FormacaoReligiosa");
+
                     b.HasOne("IREUA.Domain.Entities.Scaffolded.Funco", "Funcao")
                         .WithMany("Pessoas")
                         .HasForeignKey("FuncaoId")
@@ -2130,6 +2302,11 @@ namespace IREUA.Infrastructure.Migrations
                         .HasForeignKey("GeneroId")
                         .IsRequired()
                         .HasConstraintName("FK__Pessoas__GeneroI__7C4F7684");
+
+                    b.HasOne("IREUA.Domain.Entities.Scaffolded.Municipio", "Municipio")
+                        .WithMany()
+                        .HasForeignKey("MunicipioId")
+                        .HasConstraintName("FK_Pessoas_Municipio");
 
                     b.HasOne("IREUA.Domain.Entities.Scaffolded.TipoPessoa", "TipoPessoa")
                         .WithMany("Pessoas")
@@ -2143,9 +2320,15 @@ namespace IREUA.Infrastructure.Migrations
 
                     b.Navigation("EstruturaIgreja");
 
+                    b.Navigation("FormacaoAcademicaCadastro");
+
+                    b.Navigation("FormacaoReligiosaCadastro");
+
                     b.Navigation("Funcao");
 
                     b.Navigation("Genero");
+
+                    b.Navigation("Municipio");
 
                     b.Navigation("TipoPessoa");
                 });
@@ -2246,7 +2429,14 @@ namespace IREUA.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("FK__Visitante__Comun__0D44F85C");
 
+                    b.HasOne("IREUA.Domain.Entities.Scaffolded.EstruturasIgreja", "EstruturaIgreja")
+                        .WithMany()
+                        .HasForeignKey("EstruturaIgrejaId")
+                        .HasConstraintName("FK_Visitantes_EstruturasIgreja");
+
                     b.Navigation("Comunidade");
+
+                    b.Navigation("EstruturaIgreja");
                 });
 
             modelBuilder.Entity("ProfileMenu", b =>
@@ -2327,6 +2517,16 @@ namespace IREUA.Infrastructure.Migrations
                     b.Navigation("DocumentosEmitidos");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("IREUA.Domain.Entities.Scaffolded.FormacaoAcademica", b =>
+                {
+                    b.Navigation("Pessoas");
+                });
+
+            modelBuilder.Entity("IREUA.Domain.Entities.Scaffolded.FormacaoReligiosa", b =>
+                {
+                    b.Navigation("Pessoas");
                 });
 
             modelBuilder.Entity("IREUA.Domain.Entities.Scaffolded.FormasPagamento", b =>

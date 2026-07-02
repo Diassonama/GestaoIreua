@@ -64,6 +64,8 @@ public partial class IREUADbContext : DbContext
 
     public virtual DbSet<Patrimonio> Patrimonios { get; set; }
 
+    public virtual DbSet<Pais> Paises { get; set; }
+
     public virtual DbSet<Pessoa> Pessoas { get; set; }
 
     public virtual DbSet<PrecosDocumento> PrecosDocumentos { get; set; }
@@ -211,6 +213,10 @@ public partial class IREUADbContext : DbContext
             entity.Property(e => e.NomeLider)
                 .HasMaxLength(150)
                 .IsUnicode(false);
+            entity.Property(e => e.NumeroHomens);
+            entity.Property(e => e.NumeroMulheres);
+            entity.Property(e => e.NumeroJovens);
+            entity.Property(e => e.NumeroCriancas);
             entity.Property(e => e.ResponsavelLocal)
                 .HasMaxLength(150)
                 .IsUnicode(false);
@@ -426,6 +432,10 @@ public partial class IREUADbContext : DbContext
             entity.Property(e => e.NomeLider)
                 .HasMaxLength(150)
                 .IsUnicode(false);
+            entity.Property(e => e.NumeroHomens);
+            entity.Property(e => e.NumeroMulheres);
+            entity.Property(e => e.NumeroJovens);
+            entity.Property(e => e.NumeroCriancas);
             entity.Property(e => e.ResponsavelLocal)
                 .HasMaxLength(150)
                 .IsUnicode(false);
@@ -710,6 +720,24 @@ public partial class IREUADbContext : DbContext
                 .HasConstraintName("FK__Patrimoni__Model__01D345B0");
         });
 
+        modelBuilder.Entity<Pais>(entity =>
+        {
+            entity.HasKey(e => e.IdPais);
+
+            entity.ToTable("Pais");
+
+            entity.Property(e => e.IdPais).HasColumnName("IdPais");
+            entity.Property(e => e.PaisNome)
+                .HasMaxLength(100)
+                .HasColumnName("Pais");
+            entity.Property(e => e.Nacionalidade)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.Sigla)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+        });
+
         modelBuilder.Entity<Pessoa>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__Pessoas__3214EC078346369E");
@@ -733,10 +761,27 @@ public partial class IREUADbContext : DbContext
             entity.Property(e => e.NumeroDocumento)
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            entity.Property(e => e.Nacionalidade)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.AnoInicioMinisterio);
+            entity.Property(e => e.PaisId);
+            entity.Property(e => e.Bairro)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.Rua)
+                .HasMaxLength(150)
+                .IsUnicode(false);
             entity.Property(e => e.EstadoCivilId)
                 .IsRequired();
             entity.Property(e => e.GeneroId)
                 .IsRequired();
+            entity.Property(e => e.Telefone)
+                .HasMaxLength(30)
+                .IsUnicode(false);
+            entity.Property(e => e.Email)
+                .HasMaxLength(150)
+                .IsUnicode(false);
 
             entity.HasOne(d => d.FormacaoAcademicaCadastro).WithMany(p => p.Pessoas)
                 .HasForeignKey(d => d.FormacaoAcademicaId)
@@ -759,6 +804,15 @@ public partial class IREUADbContext : DbContext
             entity.HasOne(d => d.EstruturaIgreja).WithMany()
                 .HasForeignKey(d => d.EstruturaIgrejaId)
                 .HasConstraintName("FK__Pessoas__Estrutu__7E37BEF6");
+
+            entity.HasOne(d => d.Municipio).WithMany()
+                .HasForeignKey(d => d.MunicipioId)
+                .HasConstraintName("FK_Pessoas_Municipio");
+
+            entity.HasOne(d => d.Pais).WithMany(p => p.Pessoas)
+                .HasForeignKey(d => d.PaisId)
+                .HasPrincipalKey(p => p.IdPais)
+                .HasConstraintName("FK_Pessoas_Pais");
 
             entity.HasOne(d => d.Funcao).WithMany(p => p.Pessoas)
                 .HasForeignKey(d => d.FuncaoId)
@@ -1110,6 +1164,8 @@ public partial class IREUADbContext : DbContext
 
             entity.HasIndex(e => e.ComunidadeId, "IX_Visitantes_ComunidadeId");
 
+            entity.HasIndex(e => e.EstruturaIgrejaId, "IX_Visitantes_EstruturaIgrejaId");
+
             entity.Property(e => e.ConvidadoPor)
                 .HasMaxLength(150)
                 .IsUnicode(false);
@@ -1136,6 +1192,10 @@ public partial class IREUADbContext : DbContext
                 .HasForeignKey(d => d.ComunidadeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__Visitante__Comun__0D44F85C");
+
+            entity.HasOne(d => d.EstruturaIgreja).WithMany()
+                .HasForeignKey(d => d.EstruturaIgrejaId)
+                .HasConstraintName("FK_Visitantes_EstruturasIgreja");
         });
         modelBuilder.HasSequence("SeqCredencialFilhos");
 

@@ -7,6 +7,10 @@ public sealed record CriarComunidadeDto(
     string? Rua,
     string? NomeLider,
     int? NumeroEstimadoFieis,
+    int? NumeroHomens,
+    int? NumeroMulheres,
+    int? NumeroJovens,
+    int? NumeroCriancas,
     string? ResponsavelProvincial,
     string? ResponsavelMunicipal,
     string? ResponsavelLocal

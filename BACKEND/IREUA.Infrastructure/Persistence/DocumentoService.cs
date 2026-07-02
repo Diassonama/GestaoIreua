@@ -265,6 +265,9 @@ public sealed class DocumentoService : IDocumentoService
                 .ThenInclude(s => s.Template)
             .Include(d => d.Pessoa)
                 .ThenInclude(p => p.Funcao)
+            .Include(d => d.Pessoa)
+                .ThenInclude(p => p.Municipio!)
+                    .ThenInclude(m => m.Provincia)
             .Include(d => d.Comunidade)
                 .ThenInclude(c => c.Municipio)
                     .ThenInclude(m => m.Provincia)
@@ -388,6 +391,13 @@ public sealed class DocumentoService : IDocumentoService
         return doc.Serie.Template.Nome.Contains("CERTIFICADO", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool EhTemplateAdesao(DocumentosEmitido doc)
+    {
+        var nome = doc.Serie.Template.Nome;
+        return nome.Contains("ADESÃO", StringComparison.OrdinalIgnoreCase)
+            || nome.Contains("ADESAO", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static byte[] GerarPdfPorTemplate(
         DocumentosEmitido doc,
         CredencialResultadoDto? credencial,
@@ -397,6 +407,11 @@ public sealed class DocumentoService : IDocumentoService
         if (credencial is not null)
         {
             return GerarPdfCredencial(credencial, doc.AssinantePrincipal.Nome, doc.AssinantePrincipal.Cargo, qrCodeBytes);
+        }
+
+        if (EhTemplateAdesao(doc))
+        {
+            return GerarPdfFichaAdesao(doc, urlValidacao, qrCodeBytes);
         }
 
         if (EhTemplatePassePastoral(doc))
@@ -422,6 +437,11 @@ public sealed class DocumentoService : IDocumentoService
         if (EhTemplatePassePastoral(doc))
         {
             return "passe-pastoral";
+        }
+
+        if (EhTemplateAdesao(doc))
+        {
+            return "ficha-adesao";
         }
 
         return EhTemplateCertificado(doc) ? "certificado" : "documento";
@@ -661,6 +681,315 @@ public sealed class DocumentoService : IDocumentoService
                     });
             });
         }).GeneratePdf();
+    }
+
+    private static byte[] GerarPdfFichaAdesao(DocumentosEmitido doc, string urlValidacao, byte[] qrCodeBytes)
+    {
+        var logoBytes = CarregarLogo();
+        var cultura = CultureInfo.GetCultureInfo("pt-PT");
+        var estrutura = doc.EstruturaIgreja;
+
+        var tipoEstrutura = estrutura?.TipoEstrutura?.Nome.Trim() ?? "COMUNIDADE";
+        var isFeminino = tipoEstrutura.Contains("CONGREGAÇÃO",StringComparison.OrdinalIgnoreCase);
+
+        var adj = isFeminino ? "da" : "do";
+        var adjAo = isFeminino ? "à" : "ao";
+        var adjA = isFeminino ? "a" : "o";
+        /* if (estrutura?.TipoEstrutura?.Nome?.Contains("CONGREGAÇÃO", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            adj = "da";
+            adj_ao = "à";
+            adj_A = "a";
+        }
+        else  {
+            adj = "do";
+            adj_ao = "ao";
+            adj_A = "o";
+        } */
+
+
+
+        var entidadeNome = estrutura?.Nome ?? doc.Comunidade.Nome;
+        var entidadeLider = estrutura?.NomeLider ?? doc.Comunidade.NomeLider ?? doc.Pessoa.Nome;
+        var municipio = estrutura?.Municipio ?? doc.Comunidade.Municipio;
+        var provincia = municipio.Provincia;
+        var contactos = estrutura?.Contactos ?? doc.Comunidade.Contactos;
+        var telefone = string.IsNullOrWhiteSpace(doc.Pessoa.Telefone)
+            ? ObterContacto(contactos, "TELE", "WHATS") ?? "---"
+            : doc.Pessoa.Telefone.Trim();
+        var email = string.IsNullOrWhiteSpace(doc.Pessoa.Email)
+            ? ObterContacto(contactos, "EMAIL", "E-MAIL", "MAIL") ?? "---"
+            : doc.Pessoa.Email.Trim();
+        var bairroPessoa = doc.Pessoa.Bairro;
+        var ruaPessoa = doc.Pessoa.Rua;
+        var municipioPessoa = doc.Pessoa.Municipio;
+        var provinciaPessoa = municipioPessoa?.Provincia;
+        var membros = estrutura?.NumeroEstimadoFieis ?? doc.Comunidade.NumeroEstimadoFieis;
+        var representanteCargo = doc.Pessoa.Funcao?.Nome ?? "Representante legal";
+        var fotoBytes = CarregarFotoPessoa(doc.Pessoa.FotoUrl);
+        var enderecoPessoa = string.Join(", ", new[]
+        {
+            string.IsNullOrWhiteSpace(ruaPessoa) ? null : $"Rua {ruaPessoa}",
+            string.IsNullOrWhiteSpace(bairroPessoa) ? null : $"Bairro {bairroPessoa}"
+          /*   municipioPessoa?.Municipio1,
+            provinciaPessoa?.Provincia1 */
+        }.Where(item => !string.IsNullOrWhiteSpace(item)));
+
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                ConfigurarPaginaFicha(page);
+                CabecalhoFicha(page, logoBytes);
+                page.Content().Element(content =>
+                {
+                    content.DefaultTextStyle(text => text.FontSize(10.5f).LineHeight(1.18f)).Column(column =>
+                    {
+                        column.Spacing(6);
+                        TituloFicha(column, "FICHA DE ADESÃO DE MINISTÉRIOS, CENTROS, E CONGREGAÇÕES");
+
+                        column.Item().Row(row =>
+                        {
+                            row.RelativeItem();
+                            row.ConstantItem(95)
+                                .Height(127)
+                                .AlignTop()
+                                .Border(1)
+                                .BorderColor(Colors.Grey.Medium)
+                                .Background(Colors.Grey.Lighten3)
+                                .Element(photo =>
+                                {
+                                    if (fotoBytes is { Length: > 0 })
+                                    {
+                                        photo.Image(fotoBytes).FitArea();
+                                    }
+                                    else
+                                    {
+                                        photo.AlignCenter().AlignMiddle().Text("FOTO").Bold().FontSize(12).FontColor(Colors.Grey.Darken1);
+                                    }
+                                });
+                        });
+
+                        column.Item().PaddingTop(4).PaddingBottom(10).AlignCenter().Text("IDENTIFICAÇÃO").Bold().FontSize(14);
+
+                        CampoLinha(column, "Nome ", entidadeNome);
+                        CampoLinha(column, "Nome Responsável", entidadeLider);
+
+                        column.Item().Row(row =>
+                        {
+                            CampoCurto(row, "Data de Nascimento", doc.Pessoa.DataNascimento?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "---");
+                            CampoCurto(row, "Nacionalidade", "ANGOLANA");
+                        });
+
+                        CampoLinha(column, "Bilhete de Identidade/Passaporte", doc.Pessoa.NumeroDocumento ?? "---");
+
+                        column.Item().Row(row =>
+                        {
+                            CampoCurto(row, "Telefone", telefone);
+                            CampoCurto(row, "E-mail", email);
+                        });
+
+                        CampoLinha(column, "Endereço Completo", string.IsNullOrWhiteSpace(enderecoPessoa) ? "---" : enderecoPessoa);
+
+                        column.Item().Row(row =>
+                        {
+                            CampoCurto(row, "Província", provinciaPessoa?.Provincia1 ?? "---");
+                            CampoCurto(row, "Município", municipioPessoa?.Municipio1 ?? "---");
+                        });
+
+                        CampoLinha(column, "Número aproximado de membros", membros?.ToString(CultureInfo.InvariantCulture) ?? "---");
+
+                        column.Item().PaddingTop(30).PaddingBottom(10).AlignCenter().Text("DECLARAÇÃO DE ADESÃO").Bold().FontSize(14);
+                        column.Item().Text(text =>
+                        {
+                            text.Justify();
+                            text.DefaultTextStyle(style => style.FontSize(10).LineHeight(1.15f));
+                            text.Span($"Eu, abaixo assinado, na qualidade de representante legal {adj} ");
+                            text.Span(tipoEstrutura).Bold();
+                            text.Span(" acima identificado, solicito a adesão à ");
+
+                            text.Span(doc.Comunidade.Nome).Bold();
+                            text.Span(", declarando que conheço e aceito os seus princípios, visão, missão, regulamentos internos e estrutura de liderança.");
+                        });
+                        column.Item().Text(text =>
+                        {
+                            text.Justify();
+                            text.DefaultTextStyle(style => style.FontSize(10).LineHeight(1.15f));
+                            text.Span("Declaro ainda que esta adesão é feita de livre e espontânea vontade, comprometendo-me a trabalhar em unidade, respeito e cooperação com a liderança da Comunidade e da I.R.E.U.A.");
+                        });
+                    });
+                });
+                RodapeValidacao(page, qrCodeBytes, urlValidacao, doc.CodigoValidacao);
+            });
+
+            container.Page(page =>
+            {
+                ConfigurarPaginaFicha(page);
+                page.Content().Column(column =>
+                {
+                    column.Spacing(9);
+                    TituloSecao(column, "TERMO DE COMPROMISSO");
+                    column.Item().Text("Ao aderir à Comunidade, comprometemo-nos a:").Bold();
+
+                    var compromissos = new[]
+                    {
+                        "Respeitar e cumprir os Estatutos, Regulamentos Internos, normas administrativas e orientações emanadas pela liderança da I.R.E.U.A.",
+                        "Preservar a unidade, comunhão, ética ministerial e os princípios bíblicos de acordo com a doutrina da I.R.E.U.A.",
+                        "Cooperar com os programas, projetos, formações e demais atividades promovidas pela Comunidade e a I.R.E.U.A.",
+                        "Respeitar a autoridade espiritual e administrativa da liderança da Comunidade e a I.R.E.U.A, mantendo um relacionamento baseado na honra, submissão bíblica e cooperação.",
+                        "Zelar pelo bom testemunho da I.R.E.U.A e da Comunidade perante os seus membros e a sociedade.",
+                        $"Informar à liderança da Comunidade qualquer alteração relevante na direção, localização ou funcionamento {adj} {tipoEstrutura}.",
+                        "Cumprir as leis da República de Angola aplicáveis às instituições religiosas, bem como todas as disposições legais que regulam o exercício da liberdade religiosa."
+                    };
+
+                    for (var i = 0; i < compromissos.Length; i++)
+                    {
+                        column.Item().Text($"{i + 1}. {compromissos[i]}").Justify();
+                    }
+
+                    TituloSecao(column, "OBSERVAÇÃO DA DIREÇÃO DA I.R.E.U.A");
+                    column.Item().Text($"A presente adesão não transfere a propriedade {adj} {tipoEstrutura} para as Comunidades.").Justify();
+                    column.Item().Text($"O património, bens móveis, bens imóveis, contas bancárias, direitos e demais ativos pertencem exclusivamente {adjAo} {tipoEstrutura} aderente, salvo quando existir instrumento jurídico específico em sentido contrário.").Justify();
+                    column.Item().Text($"Todavia, enquanto permanecer, {adjA} {tipoEstrutura} compromete-se a cumprir os Estatutos, Regulamentos Internos, normas disciplinares e decisões legítimas da liderança da I.R.E.U.A, preservando a unidade institucional, doutrinária e administrativa.").Justify();
+
+                    TituloSecao(column, "DECLARAÇÃO FINAL");
+                    column.Item().Text("Declaro que todas as informações prestadas são verdadeiras e assumo integral responsabilidade pelo seu conteúdo.").Justify();
+                    column.Item().Text("Estou ciente de que o incumprimento dos Estatutos, Regulamentos Internos, princípios doutrinários ou decisões legítimas da liderança poderá resultar em medidas disciplinares, incluindo a suspensão ou cancelamento da presente adesão, nos termos dos regulamentos da I.R.E.U.A.").Justify();
+
+                    column.Item().PaddingTop(5).Row(row =>
+                    {
+                        /* CampoCurto(row, "Local", municipio.Municipio1 ?? "---"); */
+                        CampoCurto(row, "Local", "LUANDA" ?? "---");
+                        CampoCurto(row, "Data", doc.DataEmissao.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                    });
+                });
+                RodapeValidacao(page, qrCodeBytes, urlValidacao, doc.CodigoValidacao);
+            });
+
+            container.Page(page =>
+            {
+                ConfigurarPaginaFicha(page);
+                page.Content().Column(column =>
+                {
+                    column.Spacing(16);
+                    TituloSecao(column, "REPRESENTANTE DO CENTRO/MINISTÉRIO/CONGREGAÇÃO");
+                    CampoLinha(column, "Nome", doc.Pessoa.Nome);
+                    CampoLinha(column, "Cargo/Função", representanteCargo);
+                    LinhaAssinatura(column, "Assinatura");
+
+                    TituloSecao(column, "PELA COMUNIDADE");
+                    CampoLinha(column, "Nome", doc.AssinantePrincipal.Nome);
+                    CampoLinha(column, "Cargo", doc.AssinantePrincipal.Cargo);
+                    LinhaAssinatura(column, "Assinatura");
+
+                    column.Item().Row(row =>
+                    {
+                        CampoCurto(row, "Data de Aprovação da Adesão", doc.DataEmissao.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                        CampoCurto(row, "Número de Registo", doc.NumeroDocumento);
+                    });
+
+                    column.Item().PaddingTop(56).AlignRight().Width(230).Column(signature =>
+                    {
+                        signature.Item().AlignCenter().Text("O PASTOR PRESIDENTE").Bold();
+                        signature.Item().PaddingTop(18).AlignCenter().Text("___________________________");
+                        signature.Item().AlignCenter().Text("REV. NZUZI ANTÓNIO").Bold();
+                    });
+                });
+                RodapeValidacao(page, qrCodeBytes, urlValidacao, doc.CodigoValidacao);
+            });
+        }).GeneratePdf();
+
+        static void ConfigurarPaginaFicha(PageDescriptor page)
+        {
+            page.Size(PageSizes.A4);
+            page.Margin(48);
+            page.DefaultTextStyle(text => text.FontFamily("Times New Roman").FontSize(11).LineHeight(1.25f));
+        }
+
+        static void CabecalhoFicha(PageDescriptor page, byte[] logoBytes)
+        {
+            page.Header().Column(header =>
+            {
+                header.Item().Row(row =>
+                {
+                    row.ConstantItem(54).Image(logoBytes).FitArea();
+                    row.RelativeItem().AlignCenter().Column(title =>
+                    {
+                        title.Item().AlignCenter().Text("I.R.E.U.A").Bold().FontSize(18);
+                        title.Item().AlignCenter().Text("IGREJA DE REAVIVAMENTO ESPIRITUAL").Bold().FontSize(11);
+                        title.Item().AlignCenter().Text("UNIDA DE ANGOLA").Bold().FontSize(11);
+                        title.Item().AlignCenter().Text("Sede: Cazenga-Hoji-Ya-Henda Q04 Sector 48 Rua da 10ª, Esquadra da Policial").FontSize(7.5f);
+                        title.Item().AlignCenter().Text("DECRETO EXECUTIVO Nº 85/24 - DIÁRIO DA REPÚBLICA: I SÉRIE Nº 79 DE 29 DE ABRIL DE 2024").FontSize(7.5f);
+                    });
+                    row.ConstantItem(54);
+                });
+                header.Item().PaddingTop(6).LineHorizontal(1).LineColor(Colors.Grey.Darken2);
+            });
+        }
+
+        static void RodapeValidacao(PageDescriptor page, byte[] qrCodeBytes, string urlValidacao, Guid codigo)
+        {
+            page.Footer().Row(row =>
+            {
+                row.ConstantItem(42).Image(qrCodeBytes).FitArea();
+                row.RelativeItem().PaddingLeft(8).AlignMiddle().Column(info =>
+                {
+                    info.Item().Text($"Código: {FormatarCodigoVerificacao(codigo)}").Bold().FontSize(7.5f);
+                    info.Item().Text(urlValidacao).FontSize(6.5f).FontColor(Colors.Grey.Darken2);
+                });
+                row.ConstantItem(70).AlignRight().AlignMiddle().Text(text =>
+                {
+                    text.DefaultTextStyle(style => style.FontSize(7.5f).FontColor(Colors.Grey.Darken2));
+                    text.CurrentPageNumber();
+                    text.Span(" / ");
+                    text.TotalPages();
+                });
+            });
+        }
+
+        static void TituloFicha(ColumnDescriptor column, string titulo)
+        {
+            column.Item().PaddingTop(8).PaddingBottom(10).AlignCenter().Text(titulo).Bold().FontSize(16);
+        }
+
+        static void TituloSecao(ColumnDescriptor column, string titulo)
+        {
+            column.Item().PaddingTop(8).PaddingBottom(10).AlignCenter().Text(titulo).Bold().FontSize(14);
+        }
+
+        static void CampoLinha(ColumnDescriptor column, string label, string? value)
+        {
+            column.Item().Text(text =>
+            {
+                text.Span($"{label}: ").Bold();
+                text.Span(string.IsNullOrWhiteSpace(value) ? "---" : value.Trim());
+            });
+            column.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten1);
+        }
+
+        static void CampoCurto(RowDescriptor row, string label, string? value)
+        {
+            row.RelativeItem().Column(column =>
+            {
+                column.Item().Text(text =>
+                {
+                    text.Span($"{label}: ").Bold();
+                    text.Span(string.IsNullOrWhiteSpace(value) ? "---" : value.Trim());
+                });
+                column.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten1);
+            });
+        }
+
+        static void LinhaAssinatura(ColumnDescriptor column, string label)
+        {
+            column.Item().PaddingTop(12).Text($"{label}: ______________________________________________");
+        }
+
+        static string? ObterContacto(IEnumerable<Contacto> contactos, params string[] termos)
+        {
+            return contactos.FirstOrDefault(item =>
+                termos.Any(termo => item.TipoContacto.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)))?.Valor;
+        }
     }
 
     private static byte[] GerarPdfPassePastoral(DocumentosEmitido doc, string urlValidacao, byte[] qrCodeBytes)

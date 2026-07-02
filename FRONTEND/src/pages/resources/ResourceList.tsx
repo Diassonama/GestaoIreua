@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, InputAdornment, TextField } from "@mui/material";
 import { SearchOutlined } from "@mui/icons-material";
 import { useNavigate, useParams } from "react-router-dom";
-import { getApiError } from "../../api/axiosConfig";
+import { api, getApiError } from "../../api/axiosConfig";
 import { ConfirmDialog } from "../../components/ConfirmDialog/ConfirmDialog";
 import { DataTable } from "../../components/DataTable/DataTable";
 import { Loading } from "../../components/Loading/Loading";
@@ -12,6 +12,15 @@ import { loadRelationOptions, relationSources } from "../../config/relations";
 import { useAuth } from "../../hooks/useAuth";
 import { resourceService } from "../../services/resourceService";
 import type { ResourceRecord } from "../../types/resource";
+
+const resolveFileUrl = (url?: string) => {
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+
+  const baseUrl = new URL(api.defaults.baseURL || "/", window.location.origin);
+  const path = url.startsWith("/") ? url : `/${url}`;
+  return `${baseUrl.origin}${path}`;
+};
 
 export function ResourceList() {
   const { resourceKey = "" } = useParams();
@@ -111,6 +120,16 @@ export function ResourceList() {
     }
   };
 
+  const openFile = (row: ResourceRecord) => {
+    const url = typeof row.arquivoUrl === "string" ? resolveFileUrl(row.arquivoUrl) : "";
+    if (!url) {
+      setError("Este registo não tem documento anexado.");
+      return;
+    }
+
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   return (
     <>
       <PageHeader
@@ -140,6 +159,7 @@ export function ResourceList() {
         onEdit={config.canEdit === false ? undefined : (row) => navigate(`/${config.key}/editar/${row.id}`)}
         onDelete={config.canDelete !== false && user?.role === "ADMINISTRADOR" ? setDeleting : undefined}
         onDownload={config.canDownload && !downloadingId ? download : undefined}
+        onOpenFile={resourceKey === "anexos-ministro" ? openFile : undefined}
       />
       <ConfirmDialog
         open={Boolean(deleting)}

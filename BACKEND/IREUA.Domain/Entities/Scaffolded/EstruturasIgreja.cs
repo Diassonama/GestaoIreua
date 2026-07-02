@@ -25,6 +25,14 @@ public partial class EstruturasIgreja
 
     public int? NumeroEstimadoFieis { get; private set; }
 
+    public int? NumeroHomens { get; private set; }
+
+    public int? NumeroMulheres { get; private set; }
+
+    public int? NumeroJovens { get; private set; }
+
+    public int? NumeroCriancas { get; private set; }
+
     public string? ResponsavelProvincial { get; private set; }
 
     public string? ResponsavelMunicipal { get; private set; }
@@ -61,6 +69,10 @@ public partial class EstruturasIgreja
         string? nomeLider = null,
         string? credencial = null,
         int? numeroEstimadoFieis = null,
+        int? numeroHomens = null,
+        int? numeroMulheres = null,
+        int? numeroJovens = null,
+        int? numeroCriancas = null,
         string? responsavelProvincial = null,
         string? responsavelMunicipal = null,
         string? responsavelLocal = null)
@@ -99,6 +111,10 @@ public partial class EstruturasIgreja
         NomeLider = string.IsNullOrWhiteSpace(nomeLider) ? null : nomeLider.Trim();
         Credencial = string.IsNullOrWhiteSpace(credencial) ? null : credencial.Trim();
         NumeroEstimadoFieis = numeroEstimadoFieis;
+        NumeroHomens = numeroHomens;
+        NumeroMulheres = numeroMulheres;
+        NumeroJovens = numeroJovens;
+        NumeroCriancas = numeroCriancas;
         ResponsavelProvincial = string.IsNullOrWhiteSpace(responsavelProvincial) ? null : responsavelProvincial.Trim();
         ResponsavelMunicipal = string.IsNullOrWhiteSpace(responsavelMunicipal) ? null : responsavelMunicipal.Trim();
         ResponsavelLocal = string.IsNullOrWhiteSpace(responsavelLocal) ? null : responsavelLocal.Trim();
@@ -156,11 +172,19 @@ public partial class EstruturasIgreja
 
     public void AlterarDadosRelatorio(
         int? numeroEstimadoFieis,
+        int? numeroHomens,
+        int? numeroMulheres,
+        int? numeroJovens,
+        int? numeroCriancas,
         string? responsavelProvincial,
         string? responsavelMunicipal,
         string? responsavelLocal)
     {
         NumeroEstimadoFieis = numeroEstimadoFieis;
+        NumeroHomens = numeroHomens;
+        NumeroMulheres = numeroMulheres;
+        NumeroJovens = numeroJovens;
+        NumeroCriancas = numeroCriancas;
         ResponsavelProvincial = string.IsNullOrWhiteSpace(responsavelProvincial) ? null : responsavelProvincial.Trim();
         ResponsavelMunicipal = string.IsNullOrWhiteSpace(responsavelMunicipal) ? null : responsavelMunicipal.Trim();
         ResponsavelLocal = string.IsNullOrWhiteSpace(responsavelLocal) ? null : responsavelLocal.Trim();

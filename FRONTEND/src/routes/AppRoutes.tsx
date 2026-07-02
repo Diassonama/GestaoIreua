@@ -12,6 +12,7 @@ import { MovimentosCaixa } from "../pages/financeiro/MovimentosCaixa";
 import { PagamentoCotas } from "../pages/financeiro/PagamentoCotas";
 import { NotFound } from "../pages/not-found/NotFound";
 import { PermissoesPerfil } from "../pages/permissoes/PermissoesPerfil";
+import { MapasInar } from "../pages/relatorios/MapasInar";
 import { Relatorios } from "../pages/relatorios/Relatorios";
 import { ResourceDetails } from "../pages/resources/ResourceDetails";
 import { ResourceForm } from "../pages/resources/ResourceForm";
@@ -43,6 +44,7 @@ export function AppRoutes() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<MenuRoute><Dashboard /></MenuRoute>} />
         <Route path="/relatorios" element={<MenuRoute><Relatorios /></MenuRoute>} />
+        <Route path="/mapas-inar" element={<MenuRoute><MapasInar /></MenuRoute>} />
         <Route path="/configuracoes" element={<MenuRoute><Configuracoes /></MenuRoute>} />
         <Route path="/unauthorized" element={<Unauthorized />} />
         <Route path="/documentos/pagamento" element={<MenuRoute><PagamentoDocumento /></MenuRoute>} />

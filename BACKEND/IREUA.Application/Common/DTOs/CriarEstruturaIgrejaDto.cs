@@ -9,6 +9,10 @@ public sealed record CriarEstruturaIgrejaDto(
     string? Rua,
     string? NomeLider,
     int? NumeroEstimadoFieis,
+    int? NumeroHomens,
+    int? NumeroMulheres,
+    int? NumeroJovens,
+    int? NumeroCriancas,
     string? ResponsavelProvincial,
     string? ResponsavelMunicipal,
     string? ResponsavelLocal
